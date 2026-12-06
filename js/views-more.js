@@ -1,4 +1,4 @@
-// "Altro": import, cronologia, export .ics, backup, impostazioni.
+// "Altro": cronologia, export .ics, impostazioni, backup, informazioni.
 import { h, fmtDayShort, fmtDayLong, fmtMonth, safeStorage } from './util.js';
 import { state, actions, saveSettings, monthKeys, homeTravelMin } from './state.js';
 import { checkTotals } from '../src/parser.js';
@@ -8,7 +8,8 @@ import { deleteImport, clearImports, replaceImports, putImport, allImports } fro
 import { VERSION } from './version.js';
 import { refreshWeather, clearWeather } from './weather-ui.js';
 import { markAllSeen } from './seen.js';
-import { checkForUpdate, forceReload } from './update.js';
+import { forceReload } from './update.js';
+import { fleetsFlown, fleetsInExpiries, countsFleet } from './views-recurrent.js';
 import { tr, setLang, locale } from '../src/i18n.js';
 import { changeLine } from '../src/diff.js';
 
@@ -135,10 +136,6 @@ export function renderMore(view) {
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Stile elenco turni', 'Roster list style')), style,
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:4px' }, tr('Card: una scheda per ogni tratta con i codici aeroporto grandi. Compatto: una riga per giorno.', 'Cards: one card per leg with large airport codes. Compact: one row per day.'))));
 
-  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Importa', 'Import')),
-    h('button', { class: 'btn', onclick: () => actions.pickPdf() }, tr('Importa PDF dei turni', 'Import roster PDF')),
-    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Scegli il file “Individual duty plan” da File o Mail. Il PDF viene letto sul telefono e non viene inviato da nessuna parte.', 'Choose the “Individual duty plan” file from Files or Mail. The PDF is read on the phone and never sent anywhere.'))));
-
   if (state.pending.size) {
     parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Modifiche da vedere', 'Changes to review')),
       h('div', {}, tr(`${state.pending.size} giorn${state.pending.size === 1 ? 'o ha' : 'i hanno'} il pallino delle modifiche.`, `${state.pending.size} day${state.pending.size === 1 ? ' has' : 's have'} a change marker.`)),
@@ -244,19 +241,30 @@ export function renderMore(view) {
   // soglie scadenze
   const warn = h('input', { type: 'number', min: 1, max: 365, value: s.warn, inputmode: 'numeric' });
   const crit = h('input', { type: 'number', min: 1, max: 365, value: s.critical, inputmode: 'numeric' });
-  const inc = h('input', { type: 'checkbox', checked: s.include787 });
   const apply = () => {
     s.warn = Math.max(1, Number(warn.value) || 90);
     s.critical = Math.min(s.warn, Math.max(1, Number(crit.value) || 30));
-    s.include787 = inc.checked;
     saveSettings();
     actions.refresh();
   };
-  [warn, crit, inc].forEach((e) => e.addEventListener('change', apply));
+  [warn, crit].forEach((e) => e.addEventListener('change', apply));
+  // una spunta per ogni flotta che compare nelle scadenze: di default contano le flotte che voli
+  const flown = fleetsFlown();
+  const fleetBoxes = fleetsInExpiries().map((fleet) => {
+    const box = h('input', { type: 'checkbox', checked: countsFleet(fleet, flown) });
+    box.addEventListener('change', () => {
+      s.alertFleets = { ...(s.alertFleets ?? {}) };
+      if (box.checked === (flown.size === 0 || flown.has(fleet))) delete s.alertFleets[fleet]; // torna automatico
+      else s.alertFleets[fleet] = box.checked;
+      saveSettings();
+      actions.refresh();
+    });
+    return h('label', { class: 'field' }, h('span', {}, tr(`Scadenze ${fleet}`, `${fleet} expiries`), flown.has(fleet) ? h('small', { class: 'muted' }, tr(' · voli nei turni', ' · flights in roster')) : null), box);
+  });
   parts.push(hubsCard(s));
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Avvisi scadenze', 'Expiry alerts')),
     h('label', { class: 'field' }, h('span', {}, tr('Avviso (giorni prima)', 'Warning (days before)')), warn), h('label', { class: 'field' }, h('span', {}, tr('Urgente (giorni prima)', 'Urgent (days before)')), crit),
-    h('label', { class: 'field' }, h('span', {}, tr('Conta anche le scadenze B787', 'Also count B787 expiries')), inc)));
+    fleetBoxes.length ? [h('div', { class: 'muted', style: 'font-size:13px;margin:10px 0 2px' }, tr('Flotte contate negli avvisi (quelle generali, come visita medica e CRM, contano sempre). Di default: le flotte che hai nei turni; per i mix fleet, tutte e due.', 'Fleets counted in alerts (general ones, like medical and CRM, always count). Default: the fleets in your roster; for mixed fleet, both.')), ...fleetBoxes] : null));
 
   // backup
   parts.push(h('div', { class: 'card' }, h('h2', {}, 'Backup'),
@@ -265,30 +273,20 @@ export function renderMore(view) {
       download(`DK3-Roster-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'dk3-roster', version: 1, exportedAt: new Date().toISOString(), imports: list }), 'application/json');
     } }, tr('Salva backup dei dati', 'Save data backup')),
     h('button', { class: 'btn secondary', onclick: () => document.getElementById('restore').click() }, tr('Ripristina da backup', 'Restore from backup')),
-    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Il backup contiene i tuoi turni: tienilo solo su dispositivi tuoi (iCloud Drive, File).', 'The backup contains your roster: keep it only on your own devices (iCloud Drive, Files).'))));
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Salva un file con i turni importati, utile se cambi telefono. iPhone: “Salva in File” (anche iCloud Drive). Android: finisce in Download (puoi spostarlo su Google Drive). Per ripristinare, scegli quel file. Contiene i tuoi turni: tienilo per te.', 'Saves a file with your imported rosters, handy if you change phone. iPhone: “Save to Files” (iCloud Drive too). Android: it goes to Downloads (you can move it to Google Drive). To restore, pick that file. It contains your roster: keep it to yourself.'))));
 
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Informazioni', 'About')),
     h('div', { class: 'cmp' }, h('span', {}, tr('Versione', 'Version')), h('b', {}, VERSION)),
     h('button', { class: 'btn secondary', style: 'margin-top:10px', onclick: async () => {
-      actions.toast(tr('Cerco aggiornamenti…', 'Checking for updates…'));
+      // un solo pulsante: scarica di nuovo tutta l'app dal sito (turni e impostazioni restano)
       try {
-        const r = await checkForUpdate();
-        if (r === 'current') actions.toast(tr(`L’app è già aggiornata (versione ${VERSION})`, `The app is up to date (version ${VERSION})`));
-        else if (r === 'dev') actions.toast(tr('In prova locale non ci sono aggiornamenti', 'No updates in local testing'));
-        else if (r === 'unsupported') alert(tr('Questo dispositivo non supporta l’aggiornamento automatico. Chiudi e riapri l’app due volte.', 'This device does not support automatic updates. Close and reopen the app twice.'));
-        else actions.toast(tr('Aggiornamento installato…', 'Update installed…'));
-      } catch (e) {
-        alert(tr(`Non riesco a controllare gli aggiornamenti: ${e.message ?? e}`, `Cannot check for updates: ${e.message ?? e}`));
-      }
-    } }, tr('Cerca aggiornamenti', 'Check for updates')),
-    h('button', { class: 'btn secondary', onclick: async () => {
-      if (!confirm(tr('Riscaricare l’app da zero? I tuoi turni e le impostazioni restano. Serve internet.', 'Download the app again from scratch? Your roster and settings are kept. Internet is needed.'))) return;
-      try {
+        actions.toast(tr('Aggiorno l’app…', 'Updating the app…'));
         await forceReload();
       } catch (e) {
         alert(e.message ?? String(e));
       }
-    } }, tr('Forza il riscaricamento dell’app', 'Force app re-download')),
+    } }, tr('Aggiorna l’app', 'Update the app')),
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:6px' }, tr('Scarica l’ultima versione. Turni e impostazioni restano. Serve internet.', 'Downloads the latest version. Roster and settings are kept. Internet is needed.')),
     imports.length ? h('button', { class: 'btn danger', style: 'margin-top:10px', onclick: async () => { if (confirm(tr('Cancellare TUTTI i turni salvati su questo dispositivo?', 'Delete ALL rosters saved on this device?'))) { await clearImports(); await actions.refresh(); actions.toast(tr('Dati cancellati', 'Data deleted')); } } }, tr('Cancella tutti i dati', 'Delete all data')) : null));
   view.replaceChildren(...parts);
 }

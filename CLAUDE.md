@@ -8,7 +8,8 @@ PWA per iPhone, stile RosterBuster, per leggere i turni Neos a partire dal PDF
 L'utente è un comandante B737 Neos, base MXP. **Non è un programmatore.**
 
 - Spiega le scelte in modo semplice, senza gergo; rispondi in italiano.
-- **Chiedi sempre conferma prima di `git commit` e prima di `git push`.**
+- Pubblicazione (`git commit` + `git push`): **non chiedere conferma**. L'utente ha chiesto (6 dic 2026) di
+  verificare che tutto funzioni (test + prova nel browser) e poi pubblicare in autonomia.
 - Mostra il piano prima di scrivere codice per una nuova fase (vedi PIANO.md).
 - I termini di dominio (C/I, C/O, FT, DT, settore, AC, recurrent) non vanno spiegati a lui.
 

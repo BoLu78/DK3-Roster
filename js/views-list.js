@@ -6,6 +6,7 @@ import { buildDayTimeline } from '../src/timeline.js';
 import { routeOf, flightNumbers } from '../src/ics.js';
 import { monthSummary, hhmmToMinutes } from '../src/stats.js';
 import { evaluateRecurrent } from '../src/recurrent.js';
+import { countsFleet } from './views-recurrent.js';
 import { showImportSheet } from './views-more.js';
 import { fmtHM } from '../src/ftl.js';
 import { eventName } from '../src/labels.js';
@@ -160,7 +161,7 @@ export function renderList(view) {
   }
 
   const rec = evaluateRecurrent(state.data.recurrent, today, { warn: state.settings.warn, critical: state.settings.critical })
-    .filter((r) => (state.settings.include787 || r.aircraft !== 'B787') && r.status !== 'ok');
+    .filter((r) => countsFleet(r.aircraft) && r.status !== 'ok');
   if (rec.length) {
     const exp = rec.filter((r) => r.status === 'expired').length;
     frag.push(h('button', { class: 'banner alert', onclick: () => actions.go('exp') }, h('span', {}, '⚠️'), h('span', {}, h('b', {}, exp ? tr(`${exp} scadut${exp === 1 ? 'a' : 'e'}`, `${exp} expired`) : tr(`${rec.length} in scadenza`, `${rec.length} due soon`)), exp && rec.length > exp ? tr(` · ${rec.length - exp} in scadenza`, ` · ${rec.length - exp} due soon`) : ''), h('span', { class: 'go' }, tr('Vedi ›', 'View ›'))));
