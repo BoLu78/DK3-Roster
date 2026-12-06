@@ -305,6 +305,10 @@ function applyRow(day, c) {
     day.seq.push({ t: 'leg', index: day.legs.length - 1 });
   } else if (duty === 'X') {
     day.code = 'X';
+  } else if (duty && c.dep && c.arr && c.depTime && c.arrTime) {
+    // trasferimento a terra con un nome libero: "MEZZO PRO MXP 1820 1830 BGY" (auto aziendale)
+    day.legs.push(newLeg('transport', c, { code: duty }));
+    day.seq.push({ t: 'leg', index: day.legs.length - 1 });
   } else if (duty) {
     day.notes.push(duty);
   } else if (c.notes && !c.depTime && !c.arrTime && !c.hotel && !c.marker) {

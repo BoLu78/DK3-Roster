@@ -1,8 +1,8 @@
-// Scheda hotel a comparsa: nome, città, meteo dei giorni di sosta, telefono, valuta, Mappe.
+// Scheda hotel a comparsa: nome, città, meteo dei giorni di sosta, telefono, Google Maps.
 // Tutto viene dal PDF e dalla cache meteo già scaricata (Open-Meteo): nessuna richiesta nuova.
 import { state } from './state.js';
 import { h, dowName } from './util.js';
-import { tr, locale } from '../src/i18n.js';
+import { tr } from '../src/i18n.js';
 import { hotelInfo } from '../src/hotel.js';
 import { dailySummary } from '../src/weather.js';
 import { utcOffsetHours } from '../src/timeline.js';
@@ -21,15 +21,6 @@ function stayDays(date, apt) {
     if (state.data.days.get(d)?.hotel?.airport !== apt) break;
   }
   return out.slice(0, 4);
-}
-
-function currencyName(code) {
-  if (!code) return null;
-  try {
-    return `${new Intl.DisplayNames([locale()], { type: 'currency' }).of(code)} (${code})`;
-  } catch {
-    return code;
-  }
 }
 
 function weatherRow(info, date) {
@@ -69,12 +60,9 @@ export function showHotel(hotel, date) {
     h('h2', { class: 'hs-name' }, info.tbd ? tr('Hotel da definire', 'Hotel to be confirmed') : info.name),
     info.city ? h('div', { class: 'hs-city muted' }, info.city) : null,
     weatherRow(info, date),
-    h('div', { class: 'hs-rows' },
-      row(tr('Telefono', 'Phone'), info.tel ? h('a', { href: `tel:${info.tel}` }, info.phone) : null),
-      row(tr('Valuta', 'Currency'), currencyName(info.currency) ? h('span', {}, currencyName(info.currency)) : null)),
-    q ? h('div', { class: 'hs-maps' },
-      h('a', { class: 'btn', href: `https://maps.apple.com/?q=${q}`, target: '_blank', rel: 'noopener' }, tr('Apri in Mappe', 'Open in Maps')),
-      h('a', { class: 'btn secondary', href: `https://www.google.com/maps/search/?api=1&query=${q}`, target: '_blank', rel: 'noopener' }, 'Google Maps')) : null,
+    info.tel ? h('div', { class: 'hs-rows' }, row(tr('Telefono', 'Phone'), h('a', { href: `tel:${info.tel}` }, info.phone))) : null,
+    // Google Maps funziona sia su iPhone sia su Android
+    q ? h('a', { class: 'btn', href: `https://www.google.com/maps/search/?api=1&query=${q}`, target: '_blank', rel: 'noopener', style: 'text-decoration:none' }, tr('Apri in Google Maps', 'Open in Google Maps')) : null,
     state.settings.weatherOn ? h('p', { class: 'muted hs-note' }, tr('Meteo: Open-Meteo', 'Weather: Open-Meteo')) : null,
     h('button', { class: 'btn secondary', onclick: close }, tr('Chiudi', 'Close')));
   const back = h('div', { class: 'hs-back', onclick: (e) => e.target === back && close() }, sheet);
