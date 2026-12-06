@@ -117,19 +117,20 @@ function dayRow(day, today) {
   let main;
   if (['off', 'blank', 'rest'].includes(day.kind) && !day.seq?.length) {
     const tail = tailLines(day.date);
-    main = h('div', { class: 'main', style: tail.length ? 'flex-direction:column;align-items:flex-start;justify-content:center' : null }, tail.length ? h('div', { class: 'muted' }, tail.map((t) => h('div', {}, t))) : null, h('span', {}, { off: 'OFF', rest: tr('Giorno X · nessun nuovo servizio', 'Day X · no new duty'), blank: tail.length ? '' : '—' }[day.kind]), day.hotel ? h('span', { class: 'muted', style: 'margin-left:10px' }, `🛏 ${day.hotel.code} ${day.hotel.airport ?? ''}`) : null);
+    main = h('div', { class: 'main', style: tail.length ? 'flex-direction:column;align-items:flex-start;justify-content:center' : null }, tail.length ? h('div', { class: 'muted' }, tail.map((t) => h('div', {}, t))) : null, h('span', {}, { off: 'OFF', rest: tr('Giorno X · nessun nuovo servizio', 'Day X · no new duty'), blank: tail.length ? '' : '—' }[day.kind]), hotelChip(day, 'muted'));
   } else {
     const s = daySummary(day);
     main = h('div', { class: 'main' },
       h('div', { class: 'l1' }, h('span', { class: 'route' }, s.title), day.ft && day.kind === 'flight' ? h('span', { class: 'ft' }, `FT ${day.ft.replace(/^0/, '')}`) : null),
       s.timeline ? h('div', { class: 'l2' }, s.timeline.utc, s.timeline.loc ? h('span', { class: 'loc' }, `  ·  ${s.timeline.loc}`) : null) : null,
-      h('div', { class: 'l3' }, s.extra.filter(Boolean).map((x) => h('span', {}, x)), homeChip(day), ftlChip(day), ...wxChips(day), day.hotel ? h('span', {}, `🛏 ${day.hotel.code} ${day.hotel.airport ?? ''}`) : null, isExt ? h('span', { class: 'ext-badge' }, 'EXTENSION') : null));
+      h('div', { class: 'l3' }, s.extra.filter(Boolean).map((x) => h('span', {}, x)), homeChip(day), ftlChip(day), ...wxChips(day), hotelChip(day), isExt ? h('span', { class: 'ext-badge' }, 'EXTENSION') : null));
   }
   return h('button', { class: cls, onclick: () => actions.openDay(day.date), 'aria-label': day.date }, dt, h('div', { class: 'bar' }), main);
 }
 
 import { markAllSeen } from './seen.js';
 import { tr } from '../src/i18n.js';
+import { hotelChip, showHotel } from './hotel-sheet.js';
 const lastChanged = () => [...state.imports].filter((i) => i.changes && !i.seen).sort((a, b) => b.importedAt.localeCompare(a.importedAt))[0];
 
 export function nextDuty() {

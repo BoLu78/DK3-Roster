@@ -15,6 +15,8 @@ import { icaoFor } from '../src/airports-icao.js';
 import { airlineNote } from '../src/airlines.js';
 import { tr } from '../src/i18n.js';
 import { changeLine } from '../src/diff.js';
+import { showHotel } from './hotel-sheet.js';
+import { hotelInfo } from '../src/hotel.js';
 
 const sheet = () => document.getElementById('sheet');
 
@@ -212,7 +214,11 @@ function body(day) {
 
   if (day.hotel) {
     const hot = day.hotel;
-    parts.push(h('div', { class: 'card hotel' }, h('h2', {}, `Hotel ${hot.code}${hot.airport ? ` · ${hot.airport}` : ''}`), h('div', {}, hot.name ?? hot.code), hot.phone ? h('div', {}, h('a', { href: `tel:${hot.phone.replace(/[^\d+]/g, '')}` }, hot.phone)) : null));
+    const info = hotelInfo(hot, state.data.airports);
+    parts.push(h('button', { class: 'card hotel hotel-card', onclick: () => showHotel(hot, day.date) },
+      h('span', { class: 'hc-ico' }, '🛏'),
+      h('span', { class: 'hc-txt' }, h('b', {}, info?.tbd ? tr('Hotel da definire', 'Hotel to be confirmed') : info?.name ?? hot.code), h('small', { class: 'muted' }, [`${hot.code}${hot.airport ? ` · ${hot.airport}` : ''}`, info?.city].filter(Boolean).join(' · '))),
+      h('span', { class: 'chev' }, '›')));
   }
   if (day.notes.length) parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Note', 'Notes')), day.notes.map((n) => h('div', {}, n))));
   // giorno senza voli ma con hotel (pernottamento): meteo del luogo

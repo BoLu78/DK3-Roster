@@ -38,7 +38,7 @@ export function buildUrl(lat, lon, startDate, endDate) {
   const q = new URLSearchParams({
     latitude: lat.toFixed(2),
     longitude: lon.toFixed(2),
-    hourly: 'temperature_2m,weather_code,wind_gusts_10m',
+    hourly: 'temperature_2m,weather_code,wind_gusts_10m,precipitation_probability',
     wind_speed_unit: 'kn',
     timezone: 'UTC',
     start_date: startDate,
@@ -47,7 +47,7 @@ export function buildUrl(lat, lon, startDate, endDate) {
   return `https://api.open-meteo.com/v1/forecast?${q}`;
 }
 
-// risposta Open-Meteo -> { "2026-10-05T12": [temperatura, codice, raffica_kt] }
+// risposta Open-Meteo -> { "2026-10-05T12": [temperatura, codice, raffica_kt, probabilità_pioggia_%] }
 export function parseResponse(json) {
   const h = json?.hourly;
   if (!h?.time) throw new Error('Risposta meteo non valida');
@@ -56,7 +56,8 @@ export function parseResponse(json) {
     const temp = h.temperature_2m?.[i];
     const code = h.weather_code?.[i];
     if (temp == null || code == null) return;
-    out[t.slice(0, 13)] = [Math.round(temp), code, Math.round(h.wind_gusts_10m?.[i] ?? 0)];
+    const pop = h.precipitation_probability?.[i];
+    out[t.slice(0, 13)] = [Math.round(temp), code, Math.round(h.wind_gusts_10m?.[i] ?? 0), pop == null ? null : Math.round(pop)];
   });
   return out;
 }
@@ -150,6 +151,27 @@ export function weatherAt(cache, apt, ms) {
   const d = describeCode(v[1], v[2]);
   const ch = f.changes?.[key];
   return { temp: v[0], gust: v[2], ...d, before: ch ? describeCode(ch.code) : null, updatedAt: f.fetchedAt };
+}
+
+// Riepilogo di un giorno locale per un aeroporto: massima, minima, tempo prevalente di giorno
+// (07-20 locali, il codice più "pesante") e probabilità massima di pioggia.
+// offsetH(ms): scarto in ore dell'ora locale dall'UTC in quell'istante.
+export function dailySummary(cache, apt, isoDate, offsetH) {
+  const f = cache?.[apt];
+  if (!f) return null;
+  const start = Date.parse(isoDate + 'T00:00:00Z') - (offsetH(Date.parse(isoDate + 'T12:00:00Z')) ?? 0) * HOUR;
+  let max = -Infinity, min = Infinity, code = null, pop = null, hours = 0;
+  for (let k = 0; k < 24; k++) {
+    const v = f.hours[hourKey(start + k * HOUR)];
+    if (!v) continue;
+    hours++;
+    max = Math.max(max, v[0]);
+    min = Math.min(min, v[0]);
+    if (k >= 7 && k <= 20 && (code == null || v[1] > code)) code = v[1];
+    if (v[3] != null) pop = Math.max(pop ?? 0, v[3]);
+  }
+  if (hours < 12) return null; // giorno coperto solo in parte: meglio non mostrarlo
+  return { max, min, pop, ...describeCode(code ?? 3) };
 }
 
 // Luoghi e istanti del giorno che interessano per il meteo: partenze, arrivi, check-in/out e hotel.

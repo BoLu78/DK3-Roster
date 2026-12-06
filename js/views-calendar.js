@@ -12,6 +12,8 @@ import { arrowRoute } from './views-list.js';
 import { eventName } from '../src/labels.js';
 import { airlineNote } from '../src/airlines.js';
 import { tr, dowShort } from '../src/i18n.js';
+import { hotelChip, showHotel } from './hotel-sheet.js';
+import { hotelInfo } from '../src/hotel.js';
 
 const base = () => state.data.pilot?.base ?? 'MXP';
 let selected = null;
@@ -104,7 +106,7 @@ function selectedCard(date) {
     day.kind === 'flight' || day.kind === 'transport' ? h('div', { class: 'selroute' }, arrowRoute(day) || '') : null,
     rows,
     day.ft || day.dt ? h('div', { class: 'cl muted' }, `FT ${day.ft ?? '—'} · DT ${day.dt ?? '—'}`) : null,
-    day.hotel ? h('div', { class: 'cl' }, `🛏 ${day.hotel.code} ${day.hotel.airport ?? ''} · ${day.hotel.name ?? ''}`) : null,
+    day.hotel ? h('button', { class: 'cl hotel-line', onclick: (e) => { e.stopPropagation(); showHotel(day.hotel, day.date); } }, `🛏 ${day.hotel.code} ${day.hotel.airport ?? ''} · ${hotelInfo(day.hotel, state.data.airports)?.name ?? tr('da definire', 'to be confirmed')} ›`) : null,
     h('button', { class: 'btn secondary', style: 'margin-top:10px', onclick: () => actions.openDay(date) }, tr('Dettaglio completo', 'Full details')));
 }
 
