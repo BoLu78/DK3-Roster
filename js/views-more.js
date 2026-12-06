@@ -129,6 +129,12 @@ export function renderMore(view) {
     h('label', { class: 'field' }, h('span', {}, 'App in inglese / English'), en),
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Menu, pulsanti, note FTL ed export del calendario in inglese. I testi del PDF (hotel, note) restano come sono.', 'Menus, buttons, FTL notes and calendar export in English. Text from the PDF (hotels, remarks) stays as it is.'))));
 
+  // stile dell'elenco turni
+  const style = h('div', { class: 'seg' }, [['cards', tr('Card', 'Cards')], ['compact', tr('Compatto', 'Compact')]].map(([v, label]) =>
+    h('button', { 'aria-pressed': String((s.listStyle ?? 'cards') === v), onclick: () => { s.listStyle = v; saveSettings(); actions.refresh(); } }, label)));
+  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Stile elenco turni', 'Roster list style')), style,
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:4px' }, tr('Card: una scheda per ogni tratta con i codici aeroporto grandi. Compatto: una riga per giorno.', 'Cards: one card per leg with large airport codes. Compact: one row per day.'))));
+
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Importa', 'Import')),
     h('button', { class: 'btn', onclick: () => actions.pickPdf() }, tr('Importa PDF dei turni', 'Import roster PDF')),
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Scegli il file “Individual duty plan” da File o Mail. Il PDF viene letto sul telefono e non viene inviato da nessuna parte.', 'Choose the “Individual duty plan” file from Files or Mail. The PDF is read on the phone and never sent anywhere.'))));

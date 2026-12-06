@@ -131,6 +131,7 @@ function dayRow(day, today) {
 import { markAllSeen } from './seen.js';
 import { tr } from '../src/i18n.js';
 import { hotelChip, showHotel } from './hotel-sheet.js';
+import { dayBlock } from './day-cards.js';
 const lastChanged = () => [...state.imports].filter((i) => i.changes && !i.seen).sort((a, b) => b.importedAt.localeCompare(a.importedAt))[0];
 
 export function nextDuty() {
@@ -195,7 +196,7 @@ export function renderList(view) {
   for (const wk of weeks) {
     const ft = wk.days.reduce((a, d) => a + hhmmToMinutes(d.ft), 0);
     frag.push(h('div', { class: 'week' }, h('span', {}, `${tr('Sett.', 'Wk')} ${wk.w} · ${fmtDayShort(wk.days[0].date)}–${fmtDayShort(wk.days.at(-1).date)}`), ft ? h('span', {}, `FT ${mmToHm(ft)}`) : null));
-    for (const d of wk.days) frag.push(dayRow(d, today));
+    for (const d of wk.days) frag.push(state.settings.listStyle === 'compact' ? dayRow(d, today) : dayBlock(d, today));
   }
   view.replaceChildren(...frag);
   const t = view.querySelector('.day.today');

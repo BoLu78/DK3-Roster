@@ -324,3 +324,52 @@ input[type=number] { width: 72px; text-align: right; }
 .hs-maps a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .hs-row a { text-decoration: none; }
 .hs-maps .btn { margin: 0; }
+
+/* elenco turni stile card */
+.db { display: grid; grid-template-columns: 48px 4px minmax(0, 1fr); gap: 0 10px; margin: 6px 0 14px; background: none; min-height: 0; overflow: visible; cursor: pointer; }
+.db .db-date { text-align: center; padding-top: 4px; }
+.db .db-dow { font-size: 12px; font-weight: 700; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
+.db .db-n { font-size: 30px; font-weight: 300; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.db .db-m { font-size: 13px; color: var(--muted); }
+.db.today .db-n { color: var(--accent); font-weight: 600; }
+.db .db-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin: 6px auto 0; }
+.db .db-bar { background: var(--kc); border-radius: 3px; }
+.db.off .db-bar, .db.blank .db-bar, .db.rest .db-bar { opacity: .35; }
+.db .db-body { display: grid; gap: 7px; min-width: 0; }
+.db-top { display: flex; justify-content: space-between; gap: 4px 8px; font-size: 14.5px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.db-top > span:last-child:not(:first-child) { margin-left: auto; }
+.db-top b { font-weight: 700; }
+.db-top.pickup { color: var(--warn); font-weight: 600; }
+.db-bottom { text-align: right; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.db-ground { text-align: center; font-size: 13px; }
+.db-chips { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; align-items: center; }
+.dc-card { background: var(--card); border-radius: 18px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05); display: grid; gap: 6px; }
+.dc-card.free { gap: 2px; padding: 12px 16px; }
+.dc-card.free b { font-size: 17px; letter-spacing: .02em; }
+.db.off .dc-card.free, .db.blank .dc-card.free, .db.rest .dc-card.free { background: transparent; box-shadow: none; padding: 6px 2px; }
+.db.off .dc-card.free b { color: var(--muted); font-weight: 600; }
+.dc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; }
+.dc-head b { letter-spacing: .03em; }
+.dc-route { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.dc-iata { font-size: 34px; font-weight: 300; letter-spacing: .01em; line-height: 1; }
+.dc-iata.right { text-align: right; }
+.dc-cities { display: flex; justify-content: space-between; gap: 12px; margin-top: -6px; }
+.dc-cities small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48%; }
+.dc-cities small.right { text-align: right; }
+.dc-line { position: relative; height: 22px; min-width: 60px; display: flex; align-items: center; justify-content: center; }
+.dc-line i { position: absolute; left: 4px; right: 4px; top: 50%; border-top: 1.5px solid var(--sep); }
+.dc-line i::before, .dc-line i::after { content: ''; position: absolute; top: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.dc-line i::before { left: -2px; } .dc-line i::after { right: -2px; }
+.dc-dur { position: relative; z-index: 1; background: var(--card); padding: 0 6px; font-size: 12.5px; color: var(--muted); transform: translateY(-11px); font-variant-numeric: tabular-nums; }
+.dc-times { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 8px; }
+.dc-time { display: grid; font-variant-numeric: tabular-nums; } .dc-time.right { text-align: right; }
+.dc-time b { font-size: 19px; font-weight: 600; } .dc-time sup { font-size: 11px; color: var(--muted); }
+.dc-time small { font-size: 12.5px; color: var(--muted); }
+.dc-crew { font-size: 14px; }
+.dc-note { font-size: 13px; }
+.dc-card.transport .dc-iata, .dc-card.ground .dc-iata { font-size: 28px; }
+.dc-hotel { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--k-vac, #7c3aed) 35%, transparent); background: color-mix(in srgb, #7c3aed 9%, var(--card)); color: #6d28d9; font: inherit; font-size: 16px; text-align: left; }
+.dc-hotel .dc-hotel-name { flex: 1; text-decoration: underline dotted; text-underline-offset: 4px; }
+.dc-hotel .chev { color: var(--muted); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dc-hotel { color: #c4b5fd; } }
+.dc-card, .db-top, .dc-cities { min-width: 0; }
