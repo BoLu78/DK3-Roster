@@ -1,7 +1,7 @@
 // DK3 Roster - avvio, navigazione e import.
 import { h, fmtMonth, todayIso } from './util.js';
 import { state, actions, hasData, monthKeys } from './state.js';
-import { allImports, addImport } from './db.js';
+import { allImports, addImport, putImport } from './db.js';
 import { mergeImports, pendingChangeDates } from '../src/merge.js';
 import { analyze } from '../src/ftl.js';
 import { dutyTails } from '../src/tails.js';
@@ -142,13 +142,15 @@ function busy(msg) {
 export async function importBuffer(buffer, fileName) {
   busy(tr('Leggo il PDF…', 'Reading the PDF…'));
   try {
-    const { record } = await readRoster(buffer, state.imports, fileName);
-    record.id = await addImport(record);
+    const { record, reread } = await readRoster(buffer, state.imports, fileName);
+    if (reread) await putImport(record);
+    else record.id = await addImport(record);
     await load();
     state.month = record.roster.meta.periodStart.slice(0, 7);
     $('toast').hidden = true;
     render();
-    showImportSheet(state.imports.find((i) => i.id === record.id), { fresh: true });
+    if (reread) actions.toast(tr('PDF già importato: riletto con la versione attuale dell’app', 'PDF already imported: re-read with the current app version'));
+    else showImportSheet(state.imports.find((i) => i.id === record.id), { fresh: true });
   } catch (e) {
     $('toast').hidden = true;
     const msg = e instanceof ImportError ? e.message : tr(`Errore durante l'import: ${e?.message ?? e}`, `Import error: ${e?.message ?? e}`);

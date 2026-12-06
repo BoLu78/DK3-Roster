@@ -38,7 +38,11 @@ export async function readRoster(arrayBuffer, existingImports, fileName = '') {
     throw new ImportError(tr('PDF non riconosciuto: non trovo il periodo e i turni di un "Individual duty plan" NetLine/Crew. Il formato potrebbe essere cambiato.', 'PDF not recognised: no period or duties of a NetLine/Crew "Individual duty plan" found. The format may have changed.'));
   }
   const dup = existingImports.find((i) => i.roster.meta.printedAt && i.roster.meta.printedAt === roster.meta.printedAt && i.roster.meta.periodStart === roster.meta.periodStart && i.roster.meta.periodEnd === roster.meta.periodEnd);
-  if (dup) throw new ImportError(tr('Questo PDF è già stato importato (stessa data di stampa e stesso periodo).', 'This PDF has already been imported (same print date and period).'));
+  if (dup) {
+    // stesso PDF già importato: lo si rilegge con la versione attuale dell'app e si aggiornano i dati
+    // salvati (servono le correzioni del parser). Restano data di import e modifiche già viste.
+    return { record: { ...dup, fileName: fileName || dup.fileName, roster }, check: checkTotals(roster), changes: dup.changes, reread: true };
+  }
   const changes = changesFor(existingImports, roster);
   return {
     record: { importedAt: new Date().toISOString(), fileName, roster, changes: changes.count ? changes : null, seen: !changes.count },
