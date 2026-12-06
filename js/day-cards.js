@@ -11,6 +11,7 @@ import { hotelInfo } from '../src/hotel.js';
 import { showHotel } from './hotel-sheet.js';
 import { wxChip } from './weather-ui.js';
 import { ftlChip, tailLines } from './views-list.js';
+import { transportLabel } from '../src/labels.js';
 
 const dur = (min) => (min == null ? '' : `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`);
 const cityOf = (apt) => {
@@ -33,7 +34,7 @@ function legCard(e, date) {
   const crew = l.crew ? l.crew.cockpit.length + l.crew.cabin.length : 0;
   const head = flight
     ? h('div', { class: 'dc-head' }, h('b', {}, `${l.airline ?? ''}${l.number ?? ''}`), h('span', { class: 'muted' }, l.ac ?? ''))
-    : h('div', { class: 'dc-head' }, h('b', {}, l.kind === 'transport' ? `${/^DH/.test(l.code ?? '') ? '✈' : '🚌'} ${tr('Trasferimento', 'Positioning')}` : `🎓 ${l.code ?? tr('Attività', 'Activity')}`), h('span', { class: 'muted' }, l.kind === 'transport' && /^DH/.test(l.code ?? '') ? l.code : ''));
+    : h('div', { class: 'dc-head' }, h('b', {}, l.kind === 'transport' ? `${transportLabel(l).icon} ${transportLabel(l).name}` : `🎓 ${l.code ?? tr('Attività', 'Activity')}`), h('span', { class: 'muted' }, l.kind === 'transport' ? transportLabel(l).detail ?? '' : ''));
   const note = airlineNote(l);
   return h('div', { class: `dc-card ${l.kind}` },
     head,

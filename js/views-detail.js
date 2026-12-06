@@ -17,6 +17,7 @@ import { tr } from '../src/i18n.js';
 import { changeLine } from '../src/diff.js';
 import { showHotel } from './hotel-sheet.js';
 import { hotelInfo } from '../src/hotel.js';
+import { transportLabel } from '../src/labels.js';
 
 const sheet = () => document.getElementById('sheet');
 
@@ -31,7 +32,7 @@ function legCard(item, day) {
   const dep = times(depMs, leg.dep, ref);
   const arr = times(arrMs, leg.arr, ref);
   const dur = durationMin(depMs, arrMs);
-  const name = leg.kind === 'flight' ? `${leg.airline ?? ''} ${leg.number}`.trim() : leg.kind === 'transport' ? `${tr('Trasferimento', 'Positioning')} ${leg.code}` : `${tr('Attività', 'Activity')} ${leg.code}`;
+  const name = leg.kind === 'flight' ? `${leg.airline ?? ''} ${leg.number}`.trim() : leg.kind === 'transport' ? (transportLabel(leg).own ? `${transportLabel(leg).icon} ${transportLabel(leg).name}` : `${tr('Trasferimento', 'Positioning')} ${leg.code}`) : `${tr('Attività', 'Activity')} ${leg.code}`;
   const pt = (code, t, right) => h('div', { class: `pt${right ? ' r' : ''}` },
     h('div', { class: 'apt' }, code ?? '—'),
     icaoFor(code) ? h('div', { class: 'icao' }, icaoFor(code)) : null,
