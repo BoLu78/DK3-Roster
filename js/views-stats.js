@@ -6,6 +6,7 @@ import { checkTotals } from '../src/parser.js';
 import { fmtHM as hmm } from '../src/ftl.js';
 import { actions } from './state.js';
 import { tr } from '../src/i18n.js';
+import { contractMonth } from '../src/contract.js';
 
 function meter(value, limit) {
   const pct = Math.min(100, (value / limit) * 100);
@@ -14,6 +15,33 @@ function meter(value, limit) {
 
 function limitRow(label, value, limit) {
   return h('div', { style: 'margin:10px 0' }, h('div', { class: 'row spread' }, h('span', {}, label), h('span', {}, h('b', {}, mmToHm(value)), h('span', { class: 'muted' }, ` / ${mmToHm(limit)}`))), meter(value, limit));
+}
+
+// Soglia delle 50 ore (contratto piloti): quanto manca, o quante ore sono oltre la soglia
+function contractCard(key, days, today, view) {
+  const sick = state.settings.sickDays ?? {};
+  const c = contractMonth(days, { extraSick: sick[key] ?? 0, todayIso: today.startsWith(key) ? today : null });
+  const over = c.diffMin > 0;
+  const setSick = (n) => {
+    state.settings.sickDays = { ...sick, [key]: Math.max(0, n) };
+    if (!state.settings.sickDays[key]) delete state.settings.sickDays[key];
+    saveSettings();
+    renderStats(view);
+  };
+  const absentTxt = [c.vacation ? tr(`${c.vacation} gg ferie`, `${c.vacation} d leave`) : null, c.sickPdf + c.extraSick ? tr(`${c.sickPdf + c.extraSick} gg malattia`, `${c.sickPdf + c.extraSick} d sick`) : null].filter(Boolean).join(' + ');
+  return h('div', { class: 'card' }, h('h2', {}, tr('Soglia 50 ore (contratto)', '50-hour threshold (contract)')),
+    h('div', { class: 'row spread' },
+      h('div', {}, h('div', { class: 'big-num', style: over ? 'color:var(--ok)' : '' }, over ? `+${mmToHm(c.diffMin)}` : mmToHm(-c.diffMin)),
+        h('small', {}, over ? tr('ore oltre la soglia (pagate a parte)', 'hours over the threshold (paid extra)') : c.diffMin === 0 ? tr('esattamente sulla soglia', 'exactly on the threshold') : tr('mancano per arrivare alla soglia', 'left to reach the threshold'))),
+      h('div', { style: 'text-align:right' }, h('div', { class: 'big-num' }, mmToHm(c.targetMin)), h('small', {}, tr('soglia del mese', 'month threshold')))),
+    // barra verde: superare la soglia è un guadagno, non un limite
+    h('div', { style: 'margin:10px 0' }, h('div', { class: 'row spread' }, h('span', {}, tr('Ore programmate nel mese', 'Hours scheduled this month')), h('span', {}, h('b', {}, mmToHm(c.ftMin)), h('span', { class: 'muted' }, ` / ${mmToHm(c.targetMin)}`))),
+      h('div', { class: 'meter' }, h('i', { class: 'good', style: `width:${Math.min(100, (c.ftMin / Math.max(c.targetMin, 1)) * 100)}%` }))),
+    c.doneMin != null ? h('div', { class: 'cmp' }, h('span', {}, tr('Già volate fino a oggi', 'Already flown up to today')), h('b', {}, mmToHm(c.doneMin))) : null,
+    h('div', { class: 'cmp' }, h('span', {}, tr('Ferie e malattia nel mese', 'Leave and sick days this month')), h('b', {}, absentTxt || '0')),
+    h('div', { class: 'cmp' }, h('span', {}, tr('Malattia non presente nel PDF', 'Sick days not in the PDF')),
+      h('span', { class: 'stepper' }, h('button', { class: 'btn secondary small', disabled: !c.extraSick, onclick: () => setSick(c.extraSick - 1) }, '−'), h('b', { style: 'margin:0 10px' }, String(c.extraSick)), h('button', { class: 'btn secondary small', onclick: () => setSick(c.extraSick + 1) }, '+'))),
+    h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Come da contratto: ore di volo schedulate, simulatore compreso (non i posizionamenti). La soglia di 50 h scende di 1h40 per ogni giorno di ferie o malattia del mese. Sotto la soglia è garantita l’indennità minima; sopra, ogni ora è pagata a parte.', 'As per contract: scheduled flight hours, simulator included (not positioning). The 50 h threshold drops by 1h40 for each day of leave or sickness in the month. Below it the minimum allowance is guaranteed; above it, every hour is paid extra.')));
 }
 
 export function renderStats(view) {
@@ -51,6 +79,8 @@ export function renderStats(view) {
       [[tr('Giorni di volo', 'Flight days'), s.flightDays], [tr('Settori', 'Sectors'), s.sectors], [tr('Notti in hotel', 'Hotel nights'), s.nights], [tr('Trasferimenti', 'Positioning'), s.transportDays], ['Stand-by', s.standbyDays], ['Reserve', s.reserveDays], [tr('Simulatore', 'Simulator'), `${s.simDays}${s.simFt ? ` (${mmToHm(s.simFt)} SIM FT)` : ''}`], [tr('Attività a terra', 'Ground duty'), s.groundDays], [tr('Riposi', 'Days off'), s.offDays], [tr('Ferie', 'Leave'), s.vacDays], [tr('Giorni X', 'X days'), s.restDays]]
         .filter(([, v]) => v !== 0 && v !== '0')
         .map(([l, v]) => h('div', { class: 'cmp' }, h('span', {}, l), h('b', {}, v))))));
+
+  if (state.settings.contract50 !== false) parts.push(contractCard(key, days, today, view));
 
   // confronto con i totali stampati nei PDF che coprono questo mese
   const imports = state.imports.filter((i) => i.roster.meta.periodStart?.startsWith(key) || i.roster.meta.periodEnd?.startsWith(key)).sort((a, b) => b.importedAt.localeCompare(a.importedAt));

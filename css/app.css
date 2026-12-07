@@ -373,3 +373,8 @@ input[type=number] { width: 72px; text-align: right; }
 .dc-hotel .chev { color: var(--muted); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dc-hotel { color: #c4b5fd; } }
 .dc-card, .db-top, .dc-cities { min-width: 0; }
+
+/* soglia 50 ore: pulsanti − / + per i giorni di malattia */
+.stepper { display: inline-flex; align-items: center; }
+.btn.small { width: auto; min-width: 36px; padding: 4px 10px; margin: 0; font-size: 17px; line-height: 1.2; }
+.meter i.good { background: var(--ok); }

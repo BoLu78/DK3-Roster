@@ -238,6 +238,13 @@ export function renderMore(view) {
     s.weatherOn ? h('button', { class: 'btn secondary', style: 'margin-top:8px', onclick: async () => { actions.toast(tr('Aggiorno il meteo…', 'Updating weather…')); await refreshWeather({ force: true }); actions.refresh(); } }, tr('Aggiorna ora', 'Update now')) : null,
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Spento di default. Se acceso, l’app chiede a Open-Meteo (gratuito, senza account) la previsione per i luoghi dei tuoi servizi dei prossimi 15 giorni. Nella richiesta ci sono solo le coordinate degli aeroporti e le date: nessun dato del roster. Non sostituisce METAR e TAF.', 'Off by default. When on, the app asks Open-Meteo (free, no account) for the forecast at your duty locations for the next 15 days. The request contains only airport coordinates and dates: no roster data. It does not replace METAR and TAF.'))));
 
+  // soglia 50 ore in Statistiche (contratto piloti)
+  const c50 = h('input', { type: 'checkbox', checked: s.contract50 !== false });
+  c50.addEventListener('change', () => { s.contract50 = c50.checked; saveSettings(); });
+  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Soglia 50 ore', '50-hour threshold')),
+    h('label', { class: 'field' }, h('span', {}, tr('Mostra in Statistiche', 'Show in Statistics')), c50),
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:4px' }, tr('Contratto piloti: quanto manca alle 50 ore del mese (meno 1h40 per ogni giorno di ferie o malattia) e quante ore sono oltre.', 'Pilot contract: how far you are from the month’s 50 hours (minus 1h40 per day of leave or sickness) and how many hours are over.'))));
+
   // soglie scadenze
   const warn = h('input', { type: 'number', min: 1, max: 365, value: s.warn, inputmode: 'numeric' });
   const crit = h('input', { type: 'number', min: 1, max: 365, value: s.critical, inputmode: 'numeric' });
