@@ -7,7 +7,6 @@ import { fmtHM as hmm } from '../src/ftl.js';
 import { actions } from './state.js';
 import { tr } from '../src/i18n.js';
 import { contractMonth } from '../src/contract.js';
-import { hhmmToMinutes } from '../src/stats.js';
 
 function meter(value, limit) {
   const pct = Math.min(100, (value / limit) * 100);
@@ -20,10 +19,10 @@ function limitRow(label, value, limit) {
 
 // Grafico della soglia: ore accumulate giorno per giorno (blu sotto la soglia, verde sopra),
 // linea tratteggiata della soglia e linea di oggi. SVG fatto a mano: contiene solo numeri.
-function contractChart(key, days, targetMin, today) {
+function contractChart(key, days, targetMin, today, perDate) {
   const n = daysInMonth(key);
   const perDay = new Array(n + 1).fill(0);
-  for (const d of days) perDay[Number(d.date.slice(8, 10))] += hhmmToMinutes(d.ft) + hhmmToMinutes(d.simFt);
+  for (const d of days) perDay[Number(d.date.slice(8, 10))] += perDate[d.date] ?? 0;
   const cum = [0];
   for (let i = 1; i <= n; i++) cum.push(cum[i - 1] + perDay[i]);
   const W = 340, H = 180, L = 34, R = 8, T = 14, B = 22;
@@ -66,7 +65,7 @@ function contractChart(key, days, targetMin, today) {
 // Soglia delle 50 ore (contratto piloti): quanto manca, o quante ore sono oltre la soglia
 function contractCard(key, days, today, view) {
   const sick = state.settings.sickDays ?? {};
-  const c = contractMonth(days, { extraSick: sick[key] ?? 0, todayIso: today.startsWith(key) ? today : null });
+  const c = contractMonth(days, { extraSick: sick[key] ?? 0, todayIso: today.startsWith(key) ? today : null, base: state.data.pilot?.base ?? 'MXP' });
   const over = c.diffMin > 0;
   const setSick = (n) => {
     state.settings.sickDays = { ...sick, [key]: Math.max(0, n) };
@@ -80,13 +79,15 @@ function contractCard(key, days, today, view) {
       h('div', {}, h('div', { class: 'big-num', style: over ? 'color:var(--ok)' : '' }, over ? `+${mmToHm(c.diffMin)}` : mmToHm(-c.diffMin)),
         h('small', {}, over ? tr('ore oltre la soglia (pagate a parte)', 'hours over the threshold (paid extra)') : c.diffMin === 0 ? tr('esattamente sulla soglia', 'exactly on the threshold') : tr('mancano per arrivare alla soglia', 'left to reach the threshold'))),
       h('div', { style: 'text-align:right' }, h('div', { class: 'big-num' }, mmToHm(c.targetMin)), h('small', {}, tr('soglia del mese', 'month threshold')))),
-    contractChart(key, days, c.targetMin, today),
+    contractChart(key, days, c.targetMin, today, c.perDay),
     h('div', { style: 'margin:10px 0' }, h('div', { class: 'row spread' }, h('span', {}, tr('Ore programmate nel mese', 'Hours scheduled this month')), h('span', {}, h('b', {}, mmToHm(c.ftMin)), h('span', { class: 'muted' }, ` / ${mmToHm(c.targetMin)}`)))),
     c.doneMin != null ? h('div', { class: 'cmp' }, h('span', {}, tr('Già volate fino a oggi', 'Already flown up to today')), h('b', {}, mmToHm(c.doneMin))) : null,
+    c.giro.length ? h('div', { class: 'cmp' }, h('span', {}, tr(`Giri macchina (${c.giro.length}) · contano come volate`, `Return ferries (${c.giro.length}) · count as flown`)), h('b', {}, mmToHm(c.giroMin))) : null,
+    c.positioning.length ? h('div', { class: 'cmp' }, h('span', {}, tr(`Posizionamenti DH (${c.positioning.length}) · fuori soglia`, `DH positioning (${c.positioning.length}) · outside threshold`)), h('span', {}, h('b', {}, mmToHm(c.posMin)), h('span', { class: 'muted' }, tr(` → valgono ${mmToHm(c.posPaidMin)}`, ` → worth ${mmToHm(c.posPaidMin)}`)))) : null,
     h('div', { class: 'cmp' }, h('span', {}, tr('Ferie e malattia nel mese', 'Leave and sick days this month')), h('b', {}, absentTxt || '0')),
     h('div', { class: 'cmp' }, h('span', {}, tr('Malattia non presente nel PDF', 'Sick days not in the PDF')),
       h('span', { class: 'stepper' }, h('button', { class: 'btn secondary small', disabled: !c.extraSick, onclick: () => setSick(c.extraSick - 1) }, '−'), h('b', { style: 'margin:0 10px' }, String(c.extraSick)), h('button', { class: 'btn secondary small', onclick: () => setSick(c.extraSick + 1) }, '+'))),
-    h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Come da contratto: ore di volo schedulate, simulatore compreso (non i posizionamenti). La soglia di 50 h scende di 1h40 per ogni giorno di ferie o malattia del mese. Sotto la soglia è garantita l’indennità minima; sopra, ogni ora è pagata a parte.', 'As per contract: scheduled flight hours, simulator included (not positioning). The 50 h threshold drops by 1h40 for each day of leave or sickness in the month. Below it the minimum allowance is guaranteed; above it, every hour is paid extra.')));
+    h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Come da contratto: ore di volo schedulate, simulatore compreso. I giri macchina (DH Neos dall’aeroporto di arrivo alla base) contano come ore volate; gli altri DH valgono al 50%, sono pagati a parte e non contano per la soglia; i trasferimenti a terra non contano. La soglia di 50 h scende di 1h40 per ogni giorno di ferie o malattia del mese.', 'As per contract: scheduled flight hours, simulator included. Return ferries (Neos DH from the arrival airport to base) count as flown hours; other DH count at 50%, are paid separately and do not count for the threshold; ground transfers do not count. The 50 h threshold drops by 1h40 for each day of leave or sickness in the month.')));
 }
 
 export function renderStats(view) {
