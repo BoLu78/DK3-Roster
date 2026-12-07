@@ -55,5 +55,7 @@ export function contractMonth(days, { extraSick = 0, todayIso = null, base = 'MX
   const doneMin = todayIso ? sum(days.filter((d) => d.date <= todayIso)) : null;
   const giroMin = dh.giro.reduce((a, g) => a + g.min, 0);
   const posMin = dh.positioning.reduce((a, g) => a + g.min, 0);
-  return { baseMin: BASE_MIN, targetMin, ftMin, doneMin, perDay, giro: dh.giro, giroMin, positioning: dh.positioning, posMin, posPaidMin: Math.round(posMin / 2), vacation, sickPdf, extraSick: extra, absent, diffMin: ftMin - targetMin };
+  const flightMin = days.reduce((a, d) => a + hhmmToMinutes(d.ft), 0);
+  const simMin = days.reduce((a, d) => a + hhmmToMinutes(d.simFt), 0);
+  return { baseMin: BASE_MIN, targetMin, ftMin, flightMin, simMin, doneMin, perDay, giro: dh.giro, giroMin, positioning: dh.positioning, posMin, posPaidMin: Math.round(posMin / 2), vacation, sickPdf, extraSick: extra, absent, diffMin: ftMin - targetMin };
 }
