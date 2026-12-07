@@ -7,6 +7,7 @@ import { fmtHM as hmm } from '../src/ftl.js';
 import { actions } from './state.js';
 import { tr } from '../src/i18n.js';
 import { contractMonth } from '../src/contract.js';
+import { hhmmToMinutes } from '../src/stats.js';
 
 function meter(value, limit) {
   const pct = Math.min(100, (value / limit) * 100);
@@ -15,6 +16,51 @@ function meter(value, limit) {
 
 function limitRow(label, value, limit) {
   return h('div', { style: 'margin:10px 0' }, h('div', { class: 'row spread' }, h('span', {}, label), h('span', {}, h('b', {}, mmToHm(value)), h('span', { class: 'muted' }, ` / ${mmToHm(limit)}`))), meter(value, limit));
+}
+
+// Grafico della soglia: ore accumulate giorno per giorno (blu sotto la soglia, verde sopra),
+// linea tratteggiata della soglia e linea di oggi. SVG fatto a mano: contiene solo numeri.
+function contractChart(key, days, targetMin, today) {
+  const n = daysInMonth(key);
+  const perDay = new Array(n + 1).fill(0);
+  for (const d of days) perDay[Number(d.date.slice(8, 10))] += hhmmToMinutes(d.ft) + hhmmToMinutes(d.simFt);
+  const cum = [0];
+  for (let i = 1; i <= n; i++) cum.push(cum[i - 1] + perDay[i]);
+  const W = 340, H = 180, L = 34, R = 8, T = 14, B = 22;
+  const maxH = Math.max(10, Math.ceil((Math.max(cum[n], targetMin) * 1.12) / 600) * 10); // ore, a decine
+  const x = (day) => L + ((W - L - R) * day) / n;
+  const y = (min) => T + (H - T - B) * (1 - min / (maxH * 60));
+  // gradini: le ore di un giorno si aggiungono durante quel giorno
+  let path = `M${x(0)},${y(0)}`;
+  for (let i = 1; i <= n; i++) path += ` L${x(i - 1)},${y(cum[i - 1])} L${x(i)},${y(cum[i])}`;
+  const area = `${path} L${x(n)},${y(0)} Z`;
+  const ty = y(targetMin);
+  const cross = cum.findIndex((v, i) => i > 0 && v > targetMin && targetMin > 0);
+  const todayDay = today.startsWith(key) ? Number(today.slice(8, 10)) : null;
+  const grid = [];
+  for (let hh = 0; hh <= maxH; hh += maxH > 60 ? 20 : 10) grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(hh * 60)}" y2="${y(hh * 60)}" stroke="var(--sep)" stroke-width="1"/><text x="${L - 5}" y="${y(hh * 60) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${hh}h</text>`);
+  const xl = [1, 10, 20, n].map((d) => `<text x="${x(d - 0.5)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)">${d}</text>`).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${tr('Ore accumulate nel mese rispetto alla soglia', 'Hours accumulated in the month against the threshold')}">
+    <defs>
+      <clipPath id="c50-below"><rect x="0" y="${ty}" width="${W}" height="${H}"/></clipPath>
+      <clipPath id="c50-above"><rect x="0" y="0" width="${W}" height="${ty}"/></clipPath>
+    </defs>
+    ${grid.join('')}
+    <path d="${area}" fill="var(--accent)" fill-opacity=".18" clip-path="url(#c50-below)"/>
+    <path d="${area}" fill="var(--ok)" fill-opacity=".28" clip-path="url(#c50-above)"/>
+    <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" clip-path="url(#c50-below)"/>
+    <path d="${path}" fill="none" stroke="var(--ok)" stroke-width="2.5" clip-path="url(#c50-above)"/>
+    <line x1="${L}" x2="${W - R}" y1="${ty}" y2="${ty}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <text x="${L + 4}" y="${ty - 5}" font-size="10" font-weight="600" fill="var(--danger)">${tr('soglia', 'threshold')} ${mmToHm(targetMin)}</text>
+    ${todayDay ? `<line x1="${x(todayDay)}" x2="${x(todayDay)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 3"/><text x="${x(todayDay)}" y="${T - 3}" text-anchor="middle" font-size="10" fill="var(--muted)">${tr('oggi', 'today')}</text>` : ''}
+    ${cross > 0 ? `<circle cx="${x(cross)}" cy="${y(cum[cross])}" r="3.5" fill="var(--ok)"/>` : ''}
+    <text x="${W - R}" y="${Math.max(T + 10, y(cum[n]) - 6)}" text-anchor="end" font-size="11" font-weight="700" fill="${cum[n] > targetMin ? 'var(--ok)' : 'var(--accent)'}">${mmToHm(cum[n])}</text>
+    ${xl}
+  </svg>`;
+  const box = h('div', { style: 'margin:6px 0 2px' });
+  box.innerHTML = svg;
+  const note = cross > 0 ? tr(`Soglia superata il ${fmtDayShort(`${key}-${String(cross).padStart(2, '0')}`)}`, `Threshold passed on ${fmtDayShort(`${key}-${String(cross).padStart(2, '0')}`)}`) : null;
+  return [box, note ? h('div', { class: 'muted', style: 'font-size:13px;text-align:center' }, note) : null];
 }
 
 // Soglia delle 50 ore (contratto piloti): quanto manca, o quante ore sono oltre la soglia
@@ -34,9 +80,8 @@ function contractCard(key, days, today, view) {
       h('div', {}, h('div', { class: 'big-num', style: over ? 'color:var(--ok)' : '' }, over ? `+${mmToHm(c.diffMin)}` : mmToHm(-c.diffMin)),
         h('small', {}, over ? tr('ore oltre la soglia (pagate a parte)', 'hours over the threshold (paid extra)') : c.diffMin === 0 ? tr('esattamente sulla soglia', 'exactly on the threshold') : tr('mancano per arrivare alla soglia', 'left to reach the threshold'))),
       h('div', { style: 'text-align:right' }, h('div', { class: 'big-num' }, mmToHm(c.targetMin)), h('small', {}, tr('soglia del mese', 'month threshold')))),
-    // barra verde: superare la soglia è un guadagno, non un limite
-    h('div', { style: 'margin:10px 0' }, h('div', { class: 'row spread' }, h('span', {}, tr('Ore programmate nel mese', 'Hours scheduled this month')), h('span', {}, h('b', {}, mmToHm(c.ftMin)), h('span', { class: 'muted' }, ` / ${mmToHm(c.targetMin)}`))),
-      h('div', { class: 'meter' }, h('i', { class: 'good', style: `width:${Math.min(100, (c.ftMin / Math.max(c.targetMin, 1)) * 100)}%` }))),
+    contractChart(key, days, c.targetMin, today),
+    h('div', { style: 'margin:10px 0' }, h('div', { class: 'row spread' }, h('span', {}, tr('Ore programmate nel mese', 'Hours scheduled this month')), h('span', {}, h('b', {}, mmToHm(c.ftMin)), h('span', { class: 'muted' }, ` / ${mmToHm(c.targetMin)}`)))),
     c.doneMin != null ? h('div', { class: 'cmp' }, h('span', {}, tr('Già volate fino a oggi', 'Already flown up to today')), h('b', {}, mmToHm(c.doneMin))) : null,
     h('div', { class: 'cmp' }, h('span', {}, tr('Ferie e malattia nel mese', 'Leave and sick days this month')), h('b', {}, absentTxt || '0')),
     h('div', { class: 'cmp' }, h('span', {}, tr('Malattia non presente nel PDF', 'Sick days not in the PDF')),
