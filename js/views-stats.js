@@ -90,6 +90,27 @@ function contractCard(key, days, today, view) {
     h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Come da contratto: ore di volo schedulate, simulatore compreso. I giri macchina (DH Neos dall’aeroporto di arrivo alla base) contano come ore volate; gli altri DH valgono al 50%, sono pagati a parte e non contano per la soglia; i trasferimenti a terra non contano. La soglia di 50 h scende di 1h40 per ogni giorno di ferie o malattia del mese.', 'As per contract: scheduled flight hours, simulator included. Return ferries (Neos DH from the arrival airport to base) count as flown hours; other DH count at 50%, are paid separately and do not count for the threshold; ground transfers do not count. The 50 h threshold drops by 1h40 for each day of leave or sickness in the month.')));
 }
 
+// Riepilogo FTL: i problemi "da correggere" si vedono sempre; quelli "da osservare" si possono
+// nascondere con un tocco (scelta ricordata) e richiamare quando servono.
+function ftlSummary(mine, view) {
+  const bad = mine.filter((i) => i.severity === 'bad');
+  const warn = mine.filter((i) => i.severity !== 'bad');
+  const hidden = !!state.settings.ftlHideWarn;
+  const toggle = () => { state.settings.ftlHideWarn = !hidden; saveSettings(); renderStats(view); };
+  const row = (i) => h('button', { class: `issue ${i.severity}`, onclick: () => actions.openDay(i.date) }, h('span', { class: 'dot' }), h('span', {}, i.text, h('small', {}, i.date.split('-').reverse().join('/'))));
+  const head = [];
+  if (bad.length) head.push(h('b', { class: 'bad' }, tr(`${bad.length} da correggere`, `${bad.length} to fix`)));
+  if (warn.length) head.push(h('b', { style: 'color:var(--warn)' }, `${bad.length ? ' · ' : ''}${tr(`${warn.length} da osservare`, `${warn.length} to watch`)}`));
+  if (!mine.length) head.push(h('b', { class: 'ok' }, tr('Nessun problema trovato', 'No issues found')));
+  return [
+    h('div', { class: 'row spread', style: 'margin-bottom:6px;align-items:baseline' },
+      h('div', {}, ...head, h('span', { class: 'muted' }, tr(' in questo mese', ' this month'))),
+      warn.length ? h('button', { class: 'linkbtn', onclick: toggle }, hidden ? tr('Mostra', 'Show') : tr('Nascondi', 'Hide')) : null),
+    bad.map(row),
+    hidden ? null : warn.map(row),
+  ];
+}
+
 export function renderStats(view) {
   const key = state.month;
   const days = monthDays(key);
@@ -111,8 +132,7 @@ export function renderStats(view) {
       return h('div', { style: 'margin:8px 0' }, h('div', { class: 'row spread' }, h('span', {}, label), h('span', {}, h('b', {}, hmm(c.min)), h('span', { class: 'muted' }, ` / ${hmm(c.limit)}`))), meter(c.min, c.limit));
     };
     parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Controllo FTL (OMA-A cap. 7)', 'FTL check (OM-A ch. 7)')),
-      h('div', { style: 'margin-bottom:6px' }, mine.length ? h('b', { class: bad ? 'bad' : '', style: bad ? '' : 'color:var(--warn)' }, tr(`${bad} da correggere · ${mine.length - bad} da osservare`, `${bad} to fix · ${mine.length - bad} to watch`)) : h('b', { class: 'ok' }, tr('Nessun problema trovato', 'No issues found')), h('span', { class: 'muted' }, tr(' in questo mese', ' this month'))),
-      mine.map((i) => h('button', { class: `issue ${i.severity}`, onclick: () => actions.openDay(i.date) }, h('span', { class: 'dot' }), h('span', {}, i.text, h('small', {}, i.date.split('-').reverse().join('/'))))),
+      ftlSummary(mine, view),
       free ? h('div', { class: 'cmp' }, h('span', {}, tr('Giorni liberi (minimo 7 al mese)', 'Days off (minimum 7 per month)')), h('b', { class: free.free >= 7 ? 'ok' : 'bad' }, `${free.free}`)) : null,
       h('div', { style: 'margin-top:10px' }, peak('duty7', tr('Duty 7 giorni (picco)', 'Duty 7 days (peak)')), peak('duty14', tr('Duty 14 giorni (picco)', 'Duty 14 days (peak)')), peak('duty28', tr('Duty 28 giorni (picco)', 'Duty 28 days (peak)'))),
       h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Il duty è dal check-in al check-out (stand-by al 25%, reserve esclusa). Il controllo copre i PDF importati e non sostituisce il manuale.', 'Duty runs from check-in to check-out (standby at 25%, reserve excluded). The check covers the imported PDFs and does not replace the manual.'))));

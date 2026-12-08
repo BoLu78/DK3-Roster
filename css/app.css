@@ -378,3 +378,6 @@ input[type=number] { width: 72px; text-align: right; }
 .stepper { display: inline-flex; align-items: center; }
 .btn.small { width: auto; min-width: 36px; padding: 4px 10px; margin: 0; font-size: 17px; line-height: 1.2; }
 .meter i.good { background: var(--ok); }
+
+/* pulsante testuale (es. Mostra / Nascondi nel controllo FTL) */
+.linkbtn { background: none; border: 0; padding: 4px 0 4px 12px; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
