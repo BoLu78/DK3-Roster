@@ -306,7 +306,8 @@ input[type=number] { width: 72px; text-align: right; }
 .hs-code { font-size: 13px; font-weight: 600; letter-spacing: .04em; }
 .hs-name { margin: 0; font-size: 24px; line-height: 1.2; }
 .hs-city { font-size: 16px; margin-top: -4px; }
-.hs-wx { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0; }
+.hs-wx { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(70px, 1fr); gap: 8px; margin: 6px 0; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+.hs-day.hs-out { opacity: .55; }
 .hs-day { background: var(--chip); border-radius: 14px; padding: 10px 4px; text-align: center; display: grid; gap: 4px; align-content: start; }
 .hs-dow { font-size: 13px; color: var(--muted); }
 .hs-ico { font-size: 26px; line-height: 1.1; }

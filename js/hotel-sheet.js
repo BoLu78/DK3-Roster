@@ -9,18 +9,16 @@ import { utcOffsetHours } from '../src/timeline.js';
 
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 
-// giorni da mostrare: dal giorno toccato finché si dorme nello stesso posto, più il giorno della ripartenza (max 4)
+// giorni da mostrare: il giorno prima dell'arrivo, tutte le notti del layover, la ripartenza e il giorno dopo
+const sleepsAt = (d, apt) => state.data.days.get(d)?.hotel?.airport === apt;
 function stayDays(date, apt) {
-  const out = [date];
-  let d = date;
-  while (out.length < 4) {
-    const day = state.data.days.get(d);
-    d = addDays(d, 1);
-    out.push(d);
-    if (day?.hotel?.airport !== apt) break;
-    if (state.data.days.get(d)?.hotel?.airport !== apt) break;
-  }
-  return out.slice(0, 4);
+  let first = date;
+  let last = date;
+  for (let i = 0; i < 20 && sleepsAt(addDays(first, -1), apt); i++) first = addDays(first, -1);
+  for (let i = 0; i < 20 && sleepsAt(addDays(last, 1), apt); i++) last = addDays(last, 1);
+  const out = [];
+  for (let d = addDays(first, -1); d <= addDays(last, 2) && out.length < 14; d = addDays(d, 1)) out.push({ d, stay: d >= first && d <= addDays(last, 1) });
+  return out;
 }
 
 function weatherRow(info, date) {
@@ -30,13 +28,13 @@ function weatherRow(info, date) {
   const airports = state.data.airports;
   const offset = (ms) => utcOffsetHours(ms, info.airport, airports);
   const days = stayDays(date, info.airport);
-  const sums = days.map((d) => dailySummary(state.weather?.cache, info.airport, d, offset));
+  const sums = days.map(({ d }) => dailySummary(state.weather?.cache, info.airport, d, offset));
   if (!sums.some(Boolean)) {
     return h('p', { class: 'muted hs-note' }, tr('Meteo non disponibile: ci sono previsioni solo per i prossimi 15 giorni.', 'No weather: forecasts are only available for the next 15 days.'));
   }
-  const cells = days.map((d, k) => {
+  const cells = days.map(({ d, stay }, k) => {
     const w = sums[k];
-    return h('div', { class: 'hs-day' },
+    return h('div', { class: `hs-day${stay ? '' : ' hs-out'}` },
       h('div', { class: 'hs-dow' }, `${dowName(d)} ${Number(d.slice(8))}`),
       w
         ? [h('div', { class: 'hs-ico', title: w.label }, w.icon),
@@ -44,7 +42,7 @@ function weatherRow(info, date) {
             w.pop != null && w.pop >= 10 ? h('div', { class: 'hs-pop' }, `💧 ${w.pop}%`) : null]
         : h('div', { class: 'hs-na muted' }, '—'));
   });
-  return h('div', { class: 'hs-wx' }, cells);
+  return [h('div', { class: 'hs-wx' }, cells), h('p', { class: 'muted hs-note', style: 'margin-top:2px' }, tr('Il primo e l’ultimo giorno (più chiari) sono quello prima dell’arrivo e quello dopo la ripartenza.', 'The first and last days (lighter) are the day before arrival and the day after departure.') + (days.length > 4 ? tr(' Scorri per vederli tutti.', ' Swipe to see them all.') : ''))];
 }
 
 export function showHotel(hotel, date) {

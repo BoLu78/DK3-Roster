@@ -182,6 +182,7 @@ export function weatherEventsOf(day) {
     if (e.t === 'leg') out.push([e.leg.dep, e.depMs], [e.leg.arr, e.arrMs]);
     else if (e.t === 'ci' || e.t === 'co') out.push([e.airport, e.ms]);
   }
-  if (day.hotel?.airport) out.push([day.hotel.airport, Date.parse(day.date + 'T12:00:00Z')]);
+  // hotel: anche il giorno prima dell'arrivo e quello dopo la ripartenza (scheda hotel)
+  if (day.hotel?.airport) for (const k of [-1, 0, 1, 2]) out.push([day.hotel.airport, Date.parse(day.date + 'T12:00:00Z') + k * 86400000]);
   return out;
 }
