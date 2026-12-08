@@ -130,7 +130,8 @@ function dayRow(day, today) {
 }
 
 import { markAllSeen } from './seen.js';
-import { tr } from '../src/i18n.js';
+import { tr, monthShort } from '../src/i18n.js';
+import { changeLine, daySnap } from '../src/diff.js';
 import { hotelChip, showHotel } from './hotel-sheet.js';
 import { dayBlock } from './day-cards.js';
 const lastChanged = () => [...state.imports].filter((i) => i.changes && !i.seen).sort((a, b) => b.importedAt.localeCompare(a.importedAt))[0];
@@ -138,6 +139,40 @@ const lastChanged = () => [...state.imports].filter((i) => i.changes && !i.seen)
 export function nextDuty() {
   const today = todayIso();
   return [...state.data.days.values()].filter((d) => d.date >= today && ['flight', 'transport', 'sim', 'ground', 'standby'].includes(d.kind)).sort((a, b) => a.date.localeCompare(b.date))[0];
+}
+
+// "Turno cambiato" come in goDuty: per ogni giorno modificato, com'era PRIMA e com'è ORA.
+// "Ok, visto" toglie l'avviso (e i pallini); toccando un giorno si apre il dettaglio.
+function changeCard() {
+  const list = [...state.pending].sort(([a], [b]) => a.localeCompare(b));
+  const rows = list.map(([date, c]) => {
+    const before = c.before ?? null;
+    const after = c.after ?? (state.data.days.get(date) ? daySnap(state.data.days.get(date)) : null);
+    const same = before && after && before.label === after.label && before.time === after.time;
+    const line = (cls, lbl, snap) => h('div', { class: `chg-line ${cls}` }, h('div', { class: 'chg-lbl' }, lbl),
+      h('div', { class: 'row spread' }, h('span', { class: 'chg-route' }, changeLine(snap.label)), h('span', { class: 'chg-time' }, snap.time)));
+    return h('button', { class: 'chg-row', onclick: () => actions.openDay(date) },
+      h('div', { class: 'chg-date' }, h('div', { class: 'chg-dow' }, dowName(date).toUpperCase()), h('div', { class: 'chg-num' }, String(Number(date.slice(8)))), h('div', { class: 'chg-mon' }, monthShort(Number(date.slice(5, 7)) - 1))),
+      h('div', { class: 'chg-body' },
+        before ? line('was', tr('Prima', 'Before'), before) : null,
+        after ? line('now', tr('Ora', 'Now'), after) : null,
+        // stessi percorso e orario (es. cambia solo l'equipaggio) o import vecchio senza riassunto: si mostra cosa è cambiato
+        same || !before ? h('ul', { class: 'chg-detail' }, c.lines.map((l) => h('li', {}, changeLine(l)))) : null));
+  });
+  // molti giorni cambiati: si vedono i primi 3, gli altri con un tocco
+  const MAX = 3;
+  const extra = rows.length - MAX;
+  let shown = rows;
+  let more = null;
+  if (extra > 0 && !changeCard.open) {
+    shown = rows.slice(0, MAX);
+    more = h('button', { class: 'chg-more', onclick: (e) => { changeCard.open = true; const card = e.target.closest('.chg-card'); card.replaceWith(changeCard()); } }, tr(`Mostra altri ${extra} giorni`, `Show ${extra} more days`));
+  }
+  return h('div', { class: 'chg-card' },
+    h('div', { class: 'chg-head' }, h('span', { class: 'chg-dot' }), h('b', {}, tr('Turno cambiato', 'Roster changed')),
+      h('span', { class: 'muted' }, tr(`${list.length} giorn${list.length === 1 ? 'o' : 'i'}`, `${list.length} day${list.length === 1 ? '' : 's'}`)),
+      h('button', { class: 'chg-ok', onclick: async () => { changeCard.open = false; await markAllSeen(); await actions.refresh(); } }, tr('Ok, visto', 'Got it'))),
+    shown, more);
 }
 
 export function renderList(view) {
@@ -166,13 +201,7 @@ export function renderList(view) {
     const exp = rec.filter((r) => r.status === 'expired').length;
     frag.push(h('button', { class: 'banner alert', onclick: () => actions.go('exp') }, h('span', {}, '⚠️'), h('span', {}, h('b', {}, exp ? tr(`${exp} scadut${exp === 1 ? 'a' : 'e'}`, `${exp} expired`) : tr(`${rec.length} in scadenza`, `${rec.length} due soon`)), exp && rec.length > exp ? tr(` · ${rec.length - exp} in scadenza`, ` · ${rec.length - exp} due soon`) : ''), h('span', { class: 'go' }, tr('Vedi ›', 'View ›'))));
   }
-  const ch = days.filter((d) => state.pending.has(d.date));
-  if (state.pending.size) {
-    const here = ch.length;
-    frag.push(h('div', { class: 'banner change' },
-      h('button', { class: 'bn-main', onclick: () => showImportSheet(lastChanged()) }, h('span', {}, '🔄'), h('span', {}, h('b', {}, here ? tr(`${here} giorn${here === 1 ? 'o' : 'i'} modificat${here === 1 ? 'o' : 'i'}`, `${here} day${here === 1 ? '' : 's'} changed`) : tr(`${state.pending.size} giorn${state.pending.size === 1 ? 'o' : 'i'} modificat${state.pending.size === 1 ? 'o' : 'i'} in altri mesi`, `${state.pending.size} day${state.pending.size === 1 ? '' : 's'} changed in other months`)), tr(' dall’ultimo import', ' since the last import')), h('span', { class: 'go' }, tr('Vedi ›', 'View ›'))),
-      h('button', { class: 'bn-clear', onclick: async () => { await markAllSeen(); await actions.refresh(); actions.toast(tr('Pallini tolti', 'Markers cleared')); } }, tr('Togli i pallini', 'Clear markers'))));
-  }
+  if (state.pending.size) frag.push(changeCard());
 
   const s = monthSummary(days);
   frag.push(h('div', { class: 'summary' },

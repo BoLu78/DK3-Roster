@@ -41,7 +41,7 @@ export function pendingChangeDates(imports) {
     for (const kind of ['added', 'removed', 'changed']) {
       for (const c of imp.changes[kind]) {
         if (imp.seenDates?.includes(c.date)) continue; // già visto singolarmente
-        map.set(c.date, { kind, lines: c.lines, importId: imp.id });
+        map.set(c.date, { kind, lines: c.lines, before: c.before, after: c.after, importId: imp.id });
       }
     }
   }

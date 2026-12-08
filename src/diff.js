@@ -71,6 +71,23 @@ export function describeChange(a, b) {
   return lines;
 }
 
+// Riassunto di un giorno per il confronto "Prima / Ora": percorso e orario (UTC).
+// Es. { label: 'MXP-XIK-PSR', time: '09:11z–15:30z' } oppure { label: 'Stand-by', time: '10:00z–19:00z' }.
+export function daySnap(d) {
+  if (!d) return { label: 'Nessun servizio', time: '' };
+  const legs = d.legs ?? [];
+  const chain = [];
+  for (const l of legs) {
+    if (l.dep && chain[chain.length - 1] !== l.dep) chain.push(l.dep);
+    if (l.arr && chain[chain.length - 1] !== l.arr) chain.push(l.arr);
+  }
+  const start = d.checkIn?.time ?? legs[0]?.depTime ?? d.window?.start;
+  const end = d.checkOut?.time ?? legs[legs.length - 1]?.arrTime ?? d.window?.end;
+  const z = (t) => (t ? `${fmtTime(t)}z` : '');
+  const time = start && end ? `${z(start)}–${z(end)}` : z(start) || z(end);
+  return { label: chain.length > 1 ? chain.join('-') : dayLabel(d), time };
+}
+
 // oldDays/newDays: Map data -> giorno. Si confrontano solo le date presenti in
 // entrambe le versioni (se la data non c'era prima, non è una modifica).
 export function diffDays(oldDays, newDays) {
@@ -82,9 +99,10 @@ export function diffDays(oldDays, newDays) {
     if (!od) continue;
     const lines = describeChange(od, nd);
     if (!lines.length) continue;
-    if (!hasDuty(od) && hasDuty(nd)) added.push({ date, lines });
-    else if (hasDuty(od) && !hasDuty(nd)) removed.push({ date, lines });
-    else changed.push({ date, lines });
+    const c = { date, lines, before: daySnap(od), after: daySnap(nd) };
+    if (!hasDuty(od) && hasDuty(nd)) added.push(c);
+    else if (hasDuty(od) && !hasDuty(nd)) removed.push(c);
+    else changed.push(c);
   }
   return { added, removed, changed, count: added.length + removed.length + changed.length };
 }

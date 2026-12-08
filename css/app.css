@@ -382,3 +382,30 @@ input[type=number] { width: 72px; text-align: right; }
 
 /* pulsante testuale (es. Mostra / Nascondi nel controllo FTL) */
 .linkbtn { background: none; border: 0; padding: 4px 0 4px 12px; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+
+/* "Turno cambiato" (stile goDuty): giorno per giorno, Prima / Ora */
+.chg-card { background: var(--card); border-radius: 18px; margin: 0 0 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.08); }
+.chg-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: rgba(217,45,32,.08); font-size: 17px; }
+.chg-head .muted { font-size: 15px; }
+.chg-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; }
+.chg-ok { margin-left: auto; border: 0; border-radius: 999px; padding: 7px 14px; background: #c8902e; color: #1c1300; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.chg-row { display: flex; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--sep); padding: 12px 14px; color: inherit; font: inherit; cursor: pointer; }
+.chg-date { width: 44px; flex: none; text-align: center; }
+.chg-dow { color: var(--danger); font-size: 12px; font-weight: 700; letter-spacing: .5px; }
+.chg-num { font-size: 26px; line-height: 1.1; }
+.chg-mon { color: var(--muted); font-size: 12px; }
+.chg-body { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.chg-line { border-left: 3px solid var(--sep); padding-left: 10px; }
+.chg-line.now { border-left-color: #c8902e; }
+.chg-lbl { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+.chg-line.now .chg-lbl { color: #b07a1e; }
+.chg-route { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chg-line.was .chg-route, .chg-line.was .chg-time { color: var(--muted); }
+.chg-line.now .chg-route { font-weight: 700; }
+.chg-time { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 8px; }
+.chg-detail { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+.chg-row { box-sizing: border-box; }
+.chg-line { min-width: 0; }
+.chg-line .row { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.chg-route { flex: 1; min-width: 0; }
+.chg-more { display: block; width: 100%; border: 0; border-top: 1px solid var(--sep); background: none; padding: 10px; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
