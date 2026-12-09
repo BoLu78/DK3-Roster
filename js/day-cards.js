@@ -12,6 +12,7 @@ import { showHotel } from './hotel-sheet.js';
 import { wxChip } from './weather-ui.js';
 import { ftlChip, tailLines } from './views-list.js';
 import { transportLabel } from '../src/labels.js';
+import { showCrew } from './crew-sheet.js';
 
 const dur = (min) => (min == null ? '' : `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`);
 const cityOf = (apt) => {
@@ -28,7 +29,7 @@ function timeCell(ms, apt, date, align = 'left') {
   return h('div', { class: `dc-time ${align}` }, h('b', {}, `${t.utc}z`, plus ? h('sup', {}, plus) : null), t.loc ? h('small', {}, locText(t)) : null);
 }
 
-function legCard(e, date) {
+function legCard(e, date, day) {
   const l = e.leg;
   const flight = l.kind === 'flight';
   const crew = l.crew ? l.crew.cockpit.length + l.crew.cabin.length : 0;
@@ -46,7 +47,7 @@ function legCard(e, date) {
     h('div', { class: 'dc-cities' }, h('small', {}, cityOf(l.dep)), h('small', { class: 'right' }, cityOf(l.arr))),
     h('div', { class: 'dc-times' },
       timeCell(e.depMs, l.dep, date),
-      crew ? h('span', { class: 'dc-crew muted', title: tr('Equipaggio', 'Crew') }, '👥 ', crew) : h('span', {}),
+      crew ? h('button', { class: 'dc-crew muted', title: tr('Equipaggio', 'Crew'), onclick: (ev) => { ev.stopPropagation(); showCrew(day); } }, '👥 ', crew) : h('span', {}),
       e.arrMs != null ? timeCell(e.arrMs, l.arr ?? l.dep, date, 'right') : h('span', {})),
     l.kind === 'ground' && l.note ? h('div', { class: 'muted dc-note' }, l.note) : null);
 }
@@ -169,7 +170,7 @@ export function dayBlock(day, today) {
         const gap = durationMin(prev.arrMs, e.depMs);
         if (gap != null && gap > 0 && prev.leg.arr === e.leg.dep) body.push(h('div', { class: 'db-ground muted' }, tr(`${dur(gap)} a terra`, `${dur(gap)} on ground`)));
       }
-      body.push(x.group ? transferCard(x, day.date) : legCard(x, day.date));
+      body.push(x.group ? transferCard(x, day.date) : legCard(x, day.date, day));
     });
     if (co) {
       const t = times(co.ms, co.airport, day.date);

@@ -425,3 +425,18 @@ input[type=number] { width: 72px; text-align: right; }
 .tr-seg-route small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; font-variant-numeric: tabular-nums; }
 .tr-arrow { padding: 0 8px; }
 .tr-wait { text-align: center; font-size: 13px; margin-top: 6px; }
+
+/* equipaggio del giorno */
+button.dc-crew { background: none; border: 0; font: inherit; color: var(--muted); padding: 4px 8px; border-radius: 10px; cursor: pointer; }
+button.dc-crew:active { background: var(--bg); }
+.cr-group { background: var(--bg); border-radius: 14px; padding: 10px 12px; margin: 10px 0; }
+.cr-legs { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.cr-sec { font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; margin-top: 8px; }
+.cr-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--sep); min-height: 30px; }
+.cr-row:first-of-type { border-top: 0; }
+.cr-code { font-size: 17px; min-width: 42px; font-variant-numeric: tabular-nums; }
+.cr-tag { font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(200,144,46,.18); color: #9a6a14; }
+.cr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-row.me .cr-name { color: var(--accent); font-weight: 700; }
+.cr-input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 4px 8px; border: 1px solid var(--sep); border-radius: 8px; background: var(--card); color: inherit; }
+.cr-edit { margin-left: auto; background: none; border: 0; font-size: 18px; color: var(--accent); padding: 2px 6px; cursor: pointer; }
