@@ -45,6 +45,6 @@ export const COORDS = {
 };
 
 // Stazioni ferroviarie / punti di trasferimento (non sono aeroporti): si appoggiano a quello vicino
-const ALIAS = { IBT: 'BLQ' };
+const ALIAS = { IBT: 'BLQ', XIK: 'LIN', XRJ: 'CIA' };
 
 export const coordsFor = (iata) => COORDS[iata] ?? COORDS[ALIAS[iata]] ?? null;

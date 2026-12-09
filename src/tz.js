@@ -5,6 +5,8 @@
 // paese scritto nel PDF, valido solo per paesi con un solo fuso).
 
 const BY_AIRPORT = {
+  // Stazioni ferroviarie italiane usate nei trasferimenti (nel PDF spesso senza paese)
+  XIK: 'Europe/Rome', IBT: 'Europe/Rome', XRJ: 'Europe/Rome', ZMS: 'Europe/Rome', XVQ: 'Europe/Rome', XVY: 'Europe/Rome', XPK: 'Europe/Rome', XNP: 'Europe/Rome',
   // Isole Canarie
   FUE: 'Atlantic/Canary', ACE: 'Atlantic/Canary', LPA: 'Atlantic/Canary', TFS: 'Atlantic/Canary', TFN: 'Atlantic/Canary', SPC: 'Atlantic/Canary', GMZ: 'Atlantic/Canary', VDE: 'Atlantic/Canary',
   // Portogallo isole

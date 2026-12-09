@@ -11,9 +11,12 @@ export function eventName(label, fallback) {
 
 // Trasferimento: icona e nome. "MEZZO PRO" nel PDF = mezzo proprio (la propria auto),
 // "DH/..." = positioning in volo, il resto (BLQ-MXP, navetta) = trasferimento a terra.
-export function transportLabel(leg) {
+// airports (facoltativo): se partenza o arrivo è una stazione ("Milano Centrale rail station") è un treno.
+export function transportLabel(leg, airports = null) {
   const code = leg?.code ?? '';
   if (/^MEZZO PRO/i.test(code)) return { icon: '🚗', name: tr('Mezzo proprio', 'Own car'), own: true };
   if (/^DH/.test(code)) return { icon: '✈', name: tr('Trasferimento', 'Positioning'), detail: code };
+  const station = (a) => /\b(rail|railway|station|stazione)\b/i.test(airports?.[a]?.name ?? '');
+  if (airports && station(leg?.dep)) return { icon: '🚆', name: tr('Treno', 'Train'), train: true };
   return { icon: '🚌', name: tr('Trasferimento', 'Positioning') };
 }

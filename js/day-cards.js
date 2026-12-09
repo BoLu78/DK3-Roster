@@ -34,7 +34,7 @@ function legCard(e, date) {
   const crew = l.crew ? l.crew.cockpit.length + l.crew.cabin.length : 0;
   const head = flight
     ? h('div', { class: 'dc-head' }, h('b', {}, `${l.airline ?? ''}${l.number ?? ''}`), h('span', { class: 'muted' }, l.ac ?? ''))
-    : h('div', { class: 'dc-head' }, h('b', {}, l.kind === 'transport' ? `${transportLabel(l).icon} ${transportLabel(l).name}` : `🎓 ${l.code ?? tr('Attività', 'Activity')}`), h('span', { class: 'muted' }, l.kind === 'transport' ? transportLabel(l).detail ?? '' : ''));
+    : h('div', { class: 'dc-head' }, h('b', {}, l.kind === 'transport' ? `${transportLabel(l, state.data.airports).icon} ${transportLabel(l, state.data.airports).name}` : `🎓 ${l.code ?? tr('Attività', 'Activity')}`), h('span', { class: 'muted' }, l.kind === 'transport' ? transportLabel(l).detail ?? '' : ''));
   const note = airlineNote(l);
   return h('div', { class: `dc-card ${l.kind}` },
     head,
@@ -49,6 +49,54 @@ function legCard(e, date) {
       crew ? h('span', { class: 'dc-crew muted', title: tr('Equipaggio', 'Crew') }, '👥 ', crew) : h('span', {}),
       e.arrMs != null ? timeCell(e.arrMs, l.arr ?? l.dep, date, 'right') : h('span', {})),
     l.kind === 'ground' && l.note ? h('div', { class: 'muted dc-note' }, l.note) : null);
+}
+
+// Più trasferimenti a terra di fila (bus, treno, navetta, mezzo proprio) = un solo trasferimento:
+// una card da dove si parte a dove si arriva, con i singoli mezzi nei dettagli.
+const isGround = (l) => l.kind === 'transport' && !/^DH\b/.test(l.code ?? '');
+function groupLegs(legs) {
+  const out = [];
+  for (const e of legs) {
+    const g = out[out.length - 1];
+    if (g?.group && isGround(e.leg) && g.items[g.items.length - 1].leg.arr === e.leg.dep) g.items.push(e);
+    else out.push(isGround(e.leg) ? { group: true, items: [e] } : e);
+  }
+  return out.map((x) => (x.group && x.items.length === 1 ? x.items[0] : x));
+}
+
+function transferCard(g, date) {
+  const first = g.items[0];
+  const last = g.items[g.items.length - 1];
+  const from = first.leg.dep;
+  // l'ultimo tratto può essere la navetta in città (PSR-PSR): l'arrivo è comunque quello
+  const to = last.leg.arr ?? last.leg.dep;
+  const icons = [...new Set(g.items.map((e) => transportLabel(e.leg, state.data.airports).icon))].join(' ');
+  const rows = [];
+  g.items.forEach((e, i) => {
+    if (i > 0) {
+      const wait = durationMin(g.items[i - 1].arrMs, e.depMs);
+      if (wait > 0) rows.push(h('div', { class: 'tr-wait muted' }, tr(`attesa ${dur(wait)}`, `wait ${dur(wait)}`)));
+    }
+    const lb = transportLabel(e.leg, state.data.airports);
+    const a = times(e.depMs, e.leg.dep, date);
+    const b = e.arrMs != null ? times(e.arrMs, e.leg.arr ?? e.leg.dep, date) : null;
+    rows.push(h('div', { class: 'tr-seg' },
+      h('div', { class: 'tr-seg-head' }, h('span', {}, `${lb.icon} ${lb.name}`), h('span', { class: 'muted' }, dur(durationMin(e.depMs, e.arrMs)))),
+      h('div', { class: 'tr-seg-route' },
+        h('div', {}, h('b', {}, e.leg.dep ?? '—'), h('small', {}, cityOf(e.leg.dep)), h('small', { class: 'muted' }, a ? `${a.utc}z${a.loc ? ` · ${a.loc} LT` : ''}` : '—')),
+        h('span', { class: 'tr-arrow muted' }, '→'),
+        h('div', { class: 'right' }, h('b', {}, e.leg.arr ?? ''), h('small', {}, cityOf(e.leg.arr)), h('small', { class: 'muted' }, b ? `${b.utc}z${b.loc ? ` · ${b.loc} LT` : ''}` : '')))));
+  });
+  const stop = (ev) => ev.stopPropagation();
+  return h('div', { class: 'dc-card transport group' },
+    h('div', { class: 'dc-head' }, h('b', {}, `${icons} ${tr('Trasferimento', 'Positioning')}`), h('span', { class: 'muted' }, tr(`${g.items.length} mezzi`, `${g.items.length} legs`))),
+    h('div', { class: 'dc-route' },
+      h('span', { class: 'dc-iata' }, from ?? '—'),
+      h('div', { class: 'dc-line' }, h('span', { class: 'dc-dur' }, dur(durationMin(first.depMs, last.arrMs))), h('i', {})),
+      h('span', { class: 'dc-iata right' }, to ?? '')),
+    h('div', { class: 'dc-cities' }, h('small', {}, cityOf(from)), h('small', { class: 'right' }, cityOf(to))),
+    h('div', { class: 'dc-times' }, timeCell(first.depMs, from, date), h('span', {}), last.arrMs != null ? timeCell(last.arrMs, to, date, 'right') : h('span', {})),
+    h('details', { class: 'tr-details', onclick: stop }, h('summary', {}, tr('Dettagli del trasferimento', 'Transfer details')), rows));
 }
 
 function freeCard(day) {
@@ -111,13 +159,17 @@ export function dayBlock(day, today) {
         h('div', { class: 'dc-head' }, h('b', {}, day.code === 'RESERVE' ? 'Reserve' : 'Stand-by'), h('span', { class: 'muted' }, day.airport ?? '')),
         w ? h('div', { class: 'dc-times' }, timeCell(w.startMs, day.airport, day.date), h('span', {}), timeCell(w.endMs, day.airport, day.date, 'right')) : null));
     }
-    tl.legs.forEach((e, i) => {
+    const parts = groupLegs(tl.legs);
+    const firstOf = (x) => (x.group ? x.items[0] : x);
+    const lastOf = (x) => (x.group ? x.items[x.items.length - 1] : x);
+    parts.forEach((x, i) => {
       if (i > 0) {
-        const prev = tl.legs[i - 1];
+        const prev = lastOf(parts[i - 1]);
+        const e = firstOf(x);
         const gap = durationMin(prev.arrMs, e.depMs);
         if (gap != null && gap > 0 && prev.leg.arr === e.leg.dep) body.push(h('div', { class: 'db-ground muted' }, tr(`${dur(gap)} a terra`, `${dur(gap)} on ground`)));
       }
-      body.push(legCard(e, day.date));
+      body.push(x.group ? transferCard(x, day.date) : legCard(x, day.date));
     });
     if (co) {
       const t = times(co.ms, co.airport, day.date);
