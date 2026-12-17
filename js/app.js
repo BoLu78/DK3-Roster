@@ -224,9 +224,9 @@ async function updateWeather(force = false) {
 }
 let lastUpdateCheck = 0;
 async function maybeCheckUpdate() {
-  if (Date.now() - lastUpdateCheck < 6 * 3600000) return;
+  if (Date.now() - lastUpdateCheck < 30 * 60000) return;
   lastUpdateCheck = Date.now();
-  try { await checkForUpdate(); } catch { /* offline o sito irraggiungibile: riproverà più tardi */ }
+  try { await checkForUpdate(); } catch { lastUpdateCheck = 0; /* offline o sito irraggiungibile: riprova al prossimo ritorno in primo piano */ }
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
@@ -263,8 +263,10 @@ navigator.storage?.persist?.().then((ok) => {
 const dev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !location.search.includes('sw');
 if ('serviceWorker' in navigator && !dev) {
   const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker non attivo', e));
+  // updateViaCache:'none': sw.js si riscarica sempre dal sito, mai dalla cache HTTP
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('Service worker non attivo', e));
+  let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController) location.reload(); // nuova versione dell'app
+    if (hadController && !reloading) { reloading = true; location.reload(); } // nuova versione dell'app, una volta sola
   });
 }

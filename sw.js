@@ -1,6 +1,6 @@
 // Service worker: l'app funziona offline. Tutti i file sono messi in cache
 // all'installazione; quando cambia VERSION si scarica tutto di nuovo.
-const VERSION = '1.21.2';
+const VERSION = '1.21.3';
 const CACHE = `dk3-roster-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
@@ -12,7 +12,16 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache:'reload': i file si scaricano dal sito, mai dalla cache HTTP del browser
+  // (GitHub Pages la tiene ~10 minuti: senza questo, la nuova versione poteva
+  // contenere i file vecchi e l'app restava alla versione precedente).
+  const fresh = FILES.map((f) => new Request(f, { cache: 'reload' }));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(fresh)).then(() => self.skipWaiting()));
+});
+
+// L'app può chiedere di attivare subito una versione in attesa.
+self.addEventListener('message', (e) => {
+  if (e.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
@@ -21,6 +30,8 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  if (new URL(e.request.url).origin !== self.location.origin) return; // es. meteo: passa diretto
+  const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return; // es. meteo: passa diretto
+  if (url.searchParams.has('dk3-update-check')) return; // controllo versione: sempre in rete, mai in cache
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).catch(() => (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });

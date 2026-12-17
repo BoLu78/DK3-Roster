@@ -162,6 +162,7 @@ export function renderMore(view) {
         h('li', {}, tr('Fai ogni tanto un backup da qui sotto e conservalo dove tieni i documenti importanti.', 'Make a backup below from time to time and keep it with your important documents.')))),
     h('details', { class: 'howto' }, h('summary', {}, tr(`Novità versione ${VERSION}`, `What’s new in ${VERSION}`)),
       h('ul', {},
+        h('li', {}, tr('Aggiornamento dell’app corretto: se resta una versione vecchia, chiudi del tutto l’app e riaprila, poi Altro → Aggiorna l’app.', 'App updating fixed: if an old version sticks, fully close and reopen the app, then More → Update the app.')),
         h('li', {}, tr('Statistiche riordinate: limiti annuali in righe chiare, senza conteggio ferie.', 'Tidier statistics: annual limits in clear rows, leave balance removed.')),
         h('li', {}, tr('Avvisi se importi un PDF di un’altra persona o più vecchio di quello presente.', 'Warnings if you import someone else’s PDF or an older one.')),
         h('li', {}, tr('Stand-by aeroportuale e non aeroportuale con regole diverse; riduzioni FDP e tetto 16 h.', 'Airport and other standby with different rules; FDP reductions and the 16 h cap.')),
@@ -327,7 +328,8 @@ export function renderMore(view) {
       try {
         actions.toast(tr('Controllo aggiornamenti…', 'Checking for updates…'));
         const result = await checkForUpdate();
-        if (result === 'current') actions.toast(tr('Hai già l’ultima versione', 'You already have the latest version'));
+        if (result === 'current') actions.toast(tr(`Hai già l’ultima versione (${VERSION})`, `You already have the latest version (${VERSION})`));
+        else if (result === 'updating') actions.toast(tr('Aggiornamento in corso…', 'Updating…'));
         else if (result === 'dev' || result === 'unsupported') await forceReload();
       } catch (e) {
         alert(e.message ?? String(e));

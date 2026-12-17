@@ -88,7 +88,7 @@ Il repository è pubblico. Non devono mai finire in git:
 - `vendor/pdfjs/` pdf.js (build legacy, per compatibilità Safari).
 - `tools/serve.mjs` server locale di prova (`node tools/serve.mjs`); su localhost il service worker è spento (si prova con `?sw`).
 - `tools/make-icons.mjs` rigenera le icone.
-- Quando cambia un file da mettere in cache: aggiornare `FILES` e `VERSION` in `sw.js` (e `js/version.js`).
+- Quando cambia un file da mettere in cache: aggiornare `FILES` e `VERSION` in `sw.js`, `js/version.js` e `version.json` (stessa versione in tutti e tre: `version.json` serve al controllo aggiornamenti e non va in cache).
 
 ## Autonomia
 

@@ -231,3 +231,14 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
 - Rimosso il conteggio/saldo ferie annuale e l'impostazione anzianità in Altro
   (richiesta utente: "può fare casino"). Restano la riduzione soglia 50 ore per
   giorni di ferie/malattia nel mese e l'assorbimento riposi dalle assenze.
+
+### Aggiornamento app affidabile (v1.21.3)
+
+- Causa del mancato aggiornamento: il pulsante si fidava del service worker e
+  l'installazione scaricava i file dalla cache HTTP (GitHub Pages ~10 minuti),
+  quindi la nuova versione poteva contenere file vecchi o non partire affatto.
+- `version.json` (fuori cache) letto con parametro `dk3-update-check` e
+  `cache:'no-store'`; installazione con `cache:'reload'`; registrazione con
+  `updateViaCache:'none'`; messaggio SKIP_WAITING; se sul sito c'è una versione
+  nuova ma il worker non si attiva, riscaricamento da zero una volta sola
+  (turni intatti). Mai "già aggiornata" senza verifica.
