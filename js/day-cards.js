@@ -11,15 +11,11 @@ import { hotelInfo } from '../src/hotel.js';
 import { showHotel } from './hotel-sheet.js';
 import { wxChip } from './weather-ui.js';
 import { ftlChip, tailLines } from './views-list.js';
-import { transportLabel } from '../src/labels.js';
+import { transportLabel, airportDisplayName } from '../src/labels.js';
 import { showCrew } from './crew-sheet.js';
 
 const dur = (min) => (min == null ? '' : `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`);
-const cityOf = (apt) => {
-  const n = state.data.airports[apt]?.name;
-  if (!n) return '';
-  return n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s(/-])\p{L}/gu, (m) => m.toUpperCase()) : n;
-};
+const cityOf = (apt) => airportDisplayName(state.data.airports[apt]?.name);
 
 // orario "06:30z" con sotto l'ora locale
 function timeCell(ms, apt, date, align = 'left') {
@@ -115,7 +111,11 @@ function hotelPill(day) {
       ev.stopPropagation();
       showHotel(day.hotel, day.date);
     },
-  }, h('span', {}, '🛏'), h('span', { class: 'dc-hotel-name' }, info?.tbd ? `${tr('Hotel da definire', 'Hotel to be confirmed')} · ${day.hotel.airport ?? ''}` : info?.name ?? day.hotel.code), h('span', { class: 'chev' }, '›'));
+  }, h('span', { class: 'dc-hotel-ico' }, '🛏'),
+  h('span', { class: 'dc-hotel-txt' },
+    h('span', { class: 'dc-hotel-name' }, info?.tbd ? tr('Hotel da definire', 'Hotel to be confirmed') : info?.name ?? day.hotel.code),
+    h('small', { class: 'dc-hotel-sub' }, [info?.city, day.hotel.airport].filter(Boolean).join(' · '))),
+  h('span', { class: 'chev' }, '›'));
 }
 
 export function dayBlock(day, today) {

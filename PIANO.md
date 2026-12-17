@@ -242,3 +242,12 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
   `updateViaCache:'none'`; messaggio SKIP_WAITING; se sul sito c'è una versione
   nuova ma il worker non si attiva, riscaricamento da zero una volta sola
   (turni intatti). Mai "già aggiornata" senza verifica.
+
+### Card hotel e nomi aeroporto (v1.21.4)
+
+- Nome hotel troncato dal PDF: il frammento finale (inizio della città) viene
+  tolto in `hotelInfo`, la città si mostra come riga sotto il nome nella card
+  lista; via la sottolineatura puntinata, nome con `text-wrap: balance`.
+- Nomi aeroporto nelle card senza suffisso "APT" (`airportDisplayName`),
+  colonne città a metà card con ellissi pulita; stessa protezione in
+  dettaglio (card hotel, tratta) e scheda hotel.

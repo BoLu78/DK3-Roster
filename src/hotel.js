@@ -2,6 +2,7 @@
 // Il PDF scrive gli hotel in modi diversi: "BRI HOTEL PARCO DEI PRINCIPI 4, Bari",
 // "Hotel Duo, Prague +420 266131111", "BLQ HOTEL DA DEFINIRE,".
 import { timezoneFor } from './tz.js';
+import { airportDisplayName } from './labels.js';
 
 const RE_PHONE = /\+\d[\d\s-]{5,}\d/;
 
@@ -23,18 +24,29 @@ export function hotelInfo(hotel, airports = {}) {
   }
   if (apt && name.startsWith(apt + ' ')) name = name.slice(apt.length + 1); // "BRI HOTEL ..." -> "HOTEL ..."
   const tbd = /DA DEFINIRE|\bTBD\b/i.test(raw) || !name;
-  const city = niceCase(rest) || niceCase(airports[apt]?.name ?? '') || null;
+  const city = niceCase(rest) || airportDisplayName(airports[apt]?.name) || null;
+  // Il PDF tronca i nomi lunghi a metà parola (es. "... AIRPORT HOTEL BE"
+  // per la città che segue): se l'ultima parola è un frammento di 1-2 lettere
+  // che è l'inizio di una parola della città, è un taglio: via, la città
+  // si mostra a parte. I nomi veri con parola finale corta restano.
+  let cleanName = name.replace(/[\s.…,-]+$/u, '');
+  const words = cleanName.split(/\s+/);
+  const last = words[words.length - 1] ?? '';
+  if (words.length >= 3 && /^[\p{L}]{1,2}$/u.test(last) && city
+      && city.split(/\s+/).some((w) => w.length > last.length && w.toLowerCase().startsWith(last.toLowerCase()))) {
+    cleanName = words.slice(0, -1).join(' ');
+  }
   return {
     code: hotel.code,
     airport: apt,
-    name: tbd ? null : niceCase(name),
+    name: tbd ? null : niceCase(cleanName),
     city,
     phone: phone || null,
     tel: phone ? phone.replace(/[^\d+]/g, '') : null,
     tbd,
     country: airports[apt]?.country ?? null,
     currency: currencyFor(apt, airports),
-    mapsQuery: tbd ? null : [niceCase(name), city].filter(Boolean).join(', '),
+    mapsQuery: tbd ? null : [niceCase(cleanName), city].filter(Boolean).join(', '),
   };
 }
 

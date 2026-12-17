@@ -1,5 +1,5 @@
 // Dettaglio di un giorno di servizio.
-import { h, fmtDayShort, dowOf, kindOf, titleCase } from './util.js';
+import { h, fmtDayShort, dowOf, kindOf } from './util.js';
 import { dowName } from './util.js';
 import { state, actions, saveSettings, homeTravelMin } from './state.js';
 import { fmtHM, cabinRestOptions, cabinInflightMax } from '../src/ftl.js';
@@ -18,14 +18,11 @@ import { changeLine } from '../src/diff.js';
 import { showHotel } from './hotel-sheet.js';
 import { showCrew, crewCount } from './crew-sheet.js';
 import { hotelInfo } from '../src/hotel.js';
-import { transportLabel } from '../src/labels.js';
+import { transportLabel, airportDisplayName } from '../src/labels.js';
 
 const sheet = () => document.getElementById('sheet');
 
-function airportName(code) {
-  const n = state.data.airports[code]?.name;
-  return n ? titleCase(n.replace(/\s+APT$/i, '')) : '';
-}
+const airportName = (code) => airportDisplayName(state.data.airports[code]?.name);
 
 function legCard(item, day) {
   const { leg, depMs, arrMs } = item;

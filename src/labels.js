@@ -20,3 +20,12 @@ export function transportLabel(leg, airports = null) {
   if (airports && station(leg?.dep)) return { icon: '🚆', name: tr('Treno', 'Train'), train: true };
   return { icon: '🚌', name: tr('Trasferimento', 'Positioning') };
 }
+
+// Nome aeroporto da mostrare nelle card: via il suffisso "APT" del PDF
+// ("MILAN MALPENSA APT" -> "Milan Malpensa"), così i nomi lunghi stanno
+// nella card senza essere troncati a metà.
+export function airportDisplayName(name) {
+  let n = (name ?? '').trim().replace(/[\s.…]+$/u, '').replace(/\s+(APT|AIRPORT)$/i, '').trim();
+  if (n && n === n.toUpperCase()) n = n.toLowerCase().replace(/(^|[\s(/'-])\p{L}/gu, (m) => m.toUpperCase());
+  return n;
+}

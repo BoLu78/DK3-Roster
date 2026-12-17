@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hotelInfo, currencyFor } from '../src/hotel.js';
+import { airportDisplayName } from '../src/labels.js';
 import { dailySummary } from '../src/weather.js';
 
 const AP = { BRI: { country: 'ITALY', name: 'BARI' }, PRG: { country: 'CZECH', name: 'PRAGUE' }, BLQ: { country: 'ITALY', name: 'BOLOGNA' }, MAN: { country: 'UNITED', name: 'MANCHESTER' }, RAK: { country: 'MOROCCO', name: 'MARRAKECH' } };
@@ -42,4 +43,24 @@ test('meteo: riepilogo del giorno locale', () => {
   assert.equal(s.pop, 70);
   assert.equal(s.group, 'rain'); // il codice più "pesante" di giorno
   assert.equal(dailySummary({ BRI: { hours } }, 'BRI', '2026-11-27', () => 1), null); // giorno senza dati
+});
+
+test('hotel: nome troncato dal PDF, frammento finale tolto e città a parte', () => {
+  const ap = { XXX: { country: 'GERMANY', name: 'BERLIN BRANDENBURG APT' } };
+  const a = hotelInfo({ code: 'H1', name: 'GRAND AIRPORT HOTEL BE', phone: '', airport: 'XXX' }, ap);
+  assert.equal(a.name, 'Grand Airport Hotel');
+  assert.equal(a.city, 'Berlin Brandenburg');
+  // parola finale corta ma vera (non è l'inizio della città): resta
+  const b = hotelInfo({ code: 'H1', name: 'HOTEL DU LAC, Como', phone: '', airport: 'XXX' }, ap);
+  assert.equal(b.name, 'Hotel Du Lac');
+  // nome lungo intero: resta intero
+  const c = hotelInfo({ code: 'H1', name: 'HOTEL INTERCONTINENTAL GRAND RESORT AND SPA, Berlin', phone: '', airport: 'XXX' }, ap);
+  assert.equal(c.name, 'Hotel Intercontinental Grand Resort And Spa');
+});
+
+test('aeroporto: nome da mostrare senza suffisso APT', () => {
+  assert.equal(airportDisplayName('MILAN MALPENSA APT'), 'Milan Malpensa');
+  assert.equal(airportDisplayName('BERLIN BRANDENBURG APT'), 'Berlin Brandenburg');
+  assert.equal(airportDisplayName(''), '');
+  assert.equal(airportDisplayName(null), '');
 });
