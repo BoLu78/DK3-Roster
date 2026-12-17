@@ -437,6 +437,22 @@ const containsLocalNight = (fromMs, toMs, ctx) => countLocalNights(fromMs, toMs,
 function busyIntervals(days, duties, ctx, standbyDefault = 'other') {
   const out = duties.map((d) => ({ from: d.startMs, to: d.endMs, kind: 'duty' }));
   for (const day of days) {
+    // visita medica: non è riposo né servizio (contratto), quindi il giorno non è
+    // libero e interrompe i recuperi, ma non entra nel duty cumulativo (vedi dutyInWindow)
+    if (day.kind === 'medical' || /^(RAD|MED|MED_PIL|MED_CAB|MED_CC)$/.test(day.code ?? '')) {
+      if (day.window) {
+        const base = Date.parse((day.utcBase ?? day.date) + 'T00:00:00Z');
+        const from = base + (Number(day.window.start.slice(0, 2)) * 60 + Number(day.window.start.slice(2))) * MIN;
+        let to = base + (Number(day.window.end.slice(0, 2)) * 60 + Number(day.window.end.slice(2))) * MIN;
+        if (to < from) to += 86400000;
+        out.push({ from, to, kind: 'medical', date: day.date });
+      } else {
+        const off = ctx.offset(Date.parse(day.date + 'T12:00:00Z'), ctx.base) * HOUR;
+        const from = Date.parse(day.date + 'T00:00:00Z') - off;
+        out.push({ from, to: from + 86400000, kind: 'medical', date: day.date });
+      }
+      continue;
+    }
     if (day.kind !== 'standby') continue;
     if (day.window) {
       const base = Date.parse((day.utcBase ?? day.date) + 'T00:00:00Z');
@@ -460,7 +476,7 @@ function busyIntervals(days, duties, ctx, standbyDefault = 'other') {
 function dutyInWindow(busy, fromMs, toMs) {
   let total = 0;
   for (const b of busy) {
-    if (b.kind === 'reserve') continue; // la reserve non conta come duty
+    if (b.kind === 'reserve' || b.kind === 'medical') continue; // reserve e visita medica non contano come duty
     const a = Math.max(b.from, fromMs);
     const z = Math.min(b.to, toMs);
     if (z > a) total += ((z - a) / MIN) * (b.kind === 'standby' ? standbyDutyFactor(b.standbyType) : 1);
@@ -538,6 +554,17 @@ export function analyze(days, options) {
     if (d.extPlanned && d.fdp.min > d.limits.basic && d.status !== 'over') add('info', date, tr(`FDP ${fmtHM(d.fdp.min)} con EXTENSION pianificata: massimo ${fmtHM(d.limits.used)}`, `FDP ${fmtHM(d.fdp.min)} with planned EXTENSION: maximum ${fmtHM(d.limits.used)}`));
     if (d.acclimatisation?.state === 'X') add('info', date, tr('Stato di acclimatazione sconosciuto (X): uso la tabella più restrittiva', 'Unknown acclimatisation state (X): using the most restrictive table'));
     if (d.tzUnknown) add('info', date, tr(`Fuso di ${d.ciApt} non noto: uso l’ora di base`, `Time zone of ${d.ciApt} unknown: using home base time`));
+  }
+
+  // contratto: il giorno prima della visita medica deve essere un giorno locale
+  // libero; il giorno della visita non è né riposo né servizio
+  for (const day of sorted) {
+    if (day.kind !== 'medical') continue;
+    const prevDate = new Date(Date.parse(day.date + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+    const prev = sorted.find((d) => d.date === prevDate);
+    if (prev && !((prev.kind === 'off' || prev.kind === 'vacation') && !prev.hotel)) {
+      add('warn', day.date, tr('Visita medica: il giorno prima non è un giorno locale libero (contratto)', 'Medical check: the day before is not a local day off (contract)'));
+    }
   }
 
   // riposi: dalla fine del servizio o dello stand-by precedente alla presentazione del servizio successivo.

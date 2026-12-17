@@ -106,7 +106,7 @@ function versionBanner() {
   if (!state.imports.length || state.settings.lastSeenVersion === VERSION) return null;
   return h('div', { class: 'card update-banner', role: 'status' },
     h('b', {}, tr(`Novità nella versione ${VERSION}`, `What’s new in version ${VERSION}`)),
-    h('p', { class: 'muted' }, tr('Rimossa la funzione equipaggi da NetLine: l’app torna come prima, con sigle del PDF e nomi scritti a mano. Turni e impostazioni restano.', 'The NetLine crew feature has been removed: the app is back to PDF codes and hand-written names. Roster and settings are kept.')),
+    h('p', { class: 'muted' }, tr('La visita medica (RAD) ora si legge dal PDF con orari e luogo: non conta come riposo, servizio, FT/DT o soglia 50 ore. In Statistiche vedi la formula della soglia ridotta dalle ferie.', 'Medical checks (RAD) are now read from the PDF with time and place: they count as neither rest nor duty, and do not enter FT/DT or the 50-hour threshold. Statistics now show the leave-reduced threshold formula.')),
     h('button', { class: 'btn secondary small', onclick: () => { state.settings.lastSeenVersion = VERSION; saveSettings(); render(); } }, tr('Ho capito', 'Got it')));
 }
 

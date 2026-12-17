@@ -27,6 +27,7 @@ const BAR = {
   vacation: { get label() { return tr('🌴 FER', '🌴 LV'); }, cls: 'k-vac' },
   rest: { label: 'X', cls: 'k-off' },
   transport: { label: '➜ TSP', cls: 'k-transport' },
+  medical: { label: '🩺 MED', cls: 'k-medical' },
 };
 
 function dayBarOf(day) {
@@ -128,7 +129,7 @@ export function renderCalendar(view) {
     h('div', {}, h('b', {}, s.flightDays), h('small', {}, tr('Giorni volo', 'Flight days'))),
     h('div', {}, h('b', {}, s.standbyDays + s.reserveDays), h('small', {}, 'Sby/Rsv'))));
   parts.push(h('div', { class: 'legend' },
-    [['k-flight', tr('Rotazione', 'Rotation')], ['k-transport', tr('Trasferimento', 'Positioning')], ['k-standby', 'Stand-by'], ['k-reserve', 'Reserve'], ['k-sim', tr('Sim / terra', 'Sim / ground')], ['k-vac', tr('Ferie', 'Leave')], ['k-off', 'OFF']].map(([c, t]) => h('span', { class: c }, h('i'), t)),
+    [['k-flight', tr('Rotazione', 'Rotation')], ['k-transport', tr('Trasferimento', 'Positioning')], ['k-standby', 'Stand-by'], ['k-reserve', 'Reserve'], ['k-sim', tr('Sim / terra', 'Sim / ground')], ['k-medical', tr('Visita medica', 'Medical check')], ['k-vac', tr('Ferie', 'Leave')], ['k-off', 'OFF']].map(([c, t]) => h('span', { class: c }, h('i'), t)),
     h('span', {}, '🛏 hotel')));
   view.replaceChildren(...parts);
 }

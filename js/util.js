@@ -79,6 +79,7 @@ export const KINDS = {
   standby: kind('k-standby', 'Stand-by', 'Standby'),
   sim: kind('k-sim', 'Simulatore', 'Simulator'),
   ground: kind('k-sim', 'Attività a terra', 'Ground duty'),
+  medical: kind('k-medical', 'Visita medica', 'Medical check'),
   off: kind('k-off', 'OFF', 'OFF'),
   vacation: kind('k-vac', 'Ferie', 'Leave'),
   rest: kind('k-off', 'Giorno X (nessun servizio)', 'Day X (no duty)'),

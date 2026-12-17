@@ -8,6 +8,7 @@
   --k-sim: #1f9d4c; --k-sim-bg: rgba(31,157,76,.13);
   --k-off: #8e8e93; --k-off-bg: rgba(142,142,147,.12);
   --k-vac: #0e9aa7; --k-vac-bg: rgba(14,154,167,.13);
+  --k-medical: #d6336c; --k-medical-bg: rgba(214,51,108,.12);
   --k-blank: #c7c7cc; --k-blank-bg: transparent;
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   --tab-h: 58px;
@@ -24,6 +25,7 @@
     --k-sim: #3ddc6e; --k-sim-bg: rgba(61,220,110,.16);
     --k-off: #8e8e93; --k-off-bg: rgba(142,142,147,.14);
     --k-vac: #3cc8d6; --k-vac-bg: rgba(60,200,214,.15);
+    --k-medical: #ff7aa8; --k-medical-bg: rgba(255,122,168,.16);
     --k-blank: #48484a;
     --ext: #ff4fb0;
   }
@@ -101,7 +103,7 @@ small, .muted { color: var(--muted); }
 .day.changed::after { content: ""; position: absolute; top: 9px; right: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--k-standby); box-shadow: 0 0 0 3px var(--bg); }
 .k-flight { --kc: var(--k-flight); --kbg: var(--k-flight-bg); } .k-transport { --kc: var(--k-transport); --kbg: var(--k-transport-bg); }
 .k-standby { --kc: var(--k-standby); --kbg: var(--k-standby-bg); } .k-reserve { --kc: var(--k-reserve); --kbg: var(--k-reserve-bg); }
-.k-sim { --kc: var(--k-sim); --kbg: var(--k-sim-bg); } .k-off { --kc: var(--k-off); --kbg: var(--k-off-bg); } .k-vac { --kc: var(--k-vac); --kbg: var(--k-vac-bg); } .k-blank { --kc: var(--k-blank); --kbg: var(--k-blank-bg); }
+.k-sim { --kc: var(--k-sim); --kbg: var(--k-sim-bg); } .k-off { --kc: var(--k-off); --kbg: var(--k-off-bg); } .k-vac { --kc: var(--k-vac); --kbg: var(--k-vac-bg); } .k-blank { --kc: var(--k-blank); --kbg: var(--k-blank-bg); } .k-medical { --kc: var(--k-medical); --kbg: var(--k-medical-bg); }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--kbg); color: var(--kc); }
 
 /* calendario */

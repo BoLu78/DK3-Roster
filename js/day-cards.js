@@ -136,7 +136,7 @@ export function dayBlock(day, today) {
   const ci = tl.events.find((e) => e.t === 'ci');
   const co = [...tl.events].reverse().find((e) => e.t === 'co');
 
-  if (tl.legs.length || day.kind === 'standby') {
+  if (tl.legs.length || day.kind === 'standby' || day.kind === 'medical') {
     // righe sopra le card: pick up, partenza da casa, report e FT/DT
     const tops = [];
     const pu = tl.events.find((e) => e.t === 'pickup');
@@ -155,11 +155,13 @@ export function dayBlock(day, today) {
     } else if (ftdt) tops.push(h('div', { class: 'db-top' }, h('span', { class: 'muted' }, tr('↤ dal giorno prima', '↤ from the day before')), h('span', { class: 'muted' }, ftdt)));
     body.push(...tops);
 
-    if (day.kind === 'standby') {
+    if (day.kind === 'standby' || day.kind === 'medical') {
       const w = tl.window;
-      body.push(h('div', { class: 'dc-card standby' },
-        h('div', { class: 'dc-head' }, h('b', {}, day.code === 'RESERVE' ? 'Reserve' : 'Stand-by'), h('span', { class: 'muted' }, day.airport ?? '')),
-        w ? h('div', { class: 'dc-times' }, timeCell(w.startMs, day.airport, day.date), h('span', {}), timeCell(w.endMs, day.airport, day.date, 'right')) : null));
+      const title = day.kind === 'medical' ? `🩺 ${tr('Visita medica', 'Medical check')}` : day.code === 'RESERVE' ? 'Reserve' : 'Stand-by';
+      body.push(h('div', { class: `dc-card ${day.kind}` },
+        h('div', { class: 'dc-head' }, h('b', {}, title), h('span', { class: 'muted' }, [day.code, day.airport].filter(Boolean).join(' · '))),
+        w ? h('div', { class: 'dc-times' }, timeCell(w.startMs, day.airport, day.date), h('span', {}), timeCell(w.endMs, day.airport, day.date, 'right')) : null,
+        day.kind === 'medical' && day.notes.length ? h('div', { class: 'muted dc-note' }, day.notes.join(' · ')) : null));
     }
     const parts = groupPositioningLegs(tl.legs);
     const firstOf = (x) => (x.group ? x.items[0] : x);

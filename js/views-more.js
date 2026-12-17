@@ -162,6 +162,8 @@ export function renderMore(view) {
         h('li', {}, tr('Fai ogni tanto un backup da qui sotto e conservalo dove tieni i documenti importanti.', 'Make a backup below from time to time and keep it with your important documents.')))),
     h('details', { class: 'howto' }, h('summary', {}, tr(`Novità versione ${VERSION}`, `What’s new in ${VERSION}`)),
       h('ul', {},
+        h('li', {}, tr('Visita medica (RAD) riconosciuta dal PDF con orari e luogo: non è riposo né servizio e non entra in FT, DT o soglia 50 ore; avviso se il giorno prima non è libero locale.', 'Medical checks (RAD) recognised from the PDF with time and place: neither rest nor duty, outside FT, DT and the 50-hour threshold; warning if the day before is not a local day off.')),
+        h('li', {}, tr('Soglia 50 ore più chiara in Statistiche: formula esplicita (50:00 − giorni ferie/malattia × 1:40) e DH al 50% con i mezzi minuti esatti.', 'Clearer 50-hour threshold in Statistics: explicit formula (50:00 − leave/sick days × 1:40) and DH at 50% with exact half minutes.')),
         h('li', {}, tr('Rimossa la funzione equipaggi da NetLine: app tornata come prima, con sigle del PDF e nomi scritti a mano.', 'NetLine crew feature removed: the app is back to PDF codes and hand-written names.')),
         h('li', {}, tr('Trasferimenti in una sola card: terra e DH insieme, con i mezzi e l’attesa in piccolo; toccala per i dettagli di ogni tratta.', 'Positioning in a single card: ground and DH together, with each leg and the wait in small print; tap it for full leg details.')),
         h('li', {}, tr('Card hotel e nomi aeroporto più puliti: niente nomi spezzati o troncati a metà.', 'Tidier hotel cards and airport names: no split or half-truncated names.')),

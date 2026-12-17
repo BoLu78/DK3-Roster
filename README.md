@@ -13,6 +13,8 @@ direttamente sul telefono. Funziona per piloti e assistenti di volo.
 3. Nell'app tocca **＋ PDF** e scegli il file.
 4. Scegli il ruolo (pilota/assistente) in **Altro → Ruolo e regole**.
 5. A ogni nuovo roster importa il PDF nuovo: l'app evidenzia le modifiche.
+   La visita medica (RAD) viene mostrata con orari e luogo e non conta come
+   riposo, servizio o ore per la soglia contrattuale.
 6. Ogni tanto salva un backup da **Altro → Backup** e conservalo in un posto sicuro.
 
 ## Privacy

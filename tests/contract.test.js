@@ -48,5 +48,5 @@ test('giro macchina in base conta nella soglia, gli altri DH no (50%, a parte)',
   assert.equal(r.giroMin, 210);
   assert.equal(r.ftMin, 7 * 60 + 210);
   assert.equal(r.posMin, 75 + 100);
-  assert.equal(r.posPaidMin, 88);
+  assert.equal(r.posPaidMin, 87.5); // 175 min al 50%, mezzo minuto esatto
 });

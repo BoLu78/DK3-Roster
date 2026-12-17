@@ -14,6 +14,9 @@ function meter(value, limit) {
   return h('div', { class: 'meter' }, h('i', { class: value > limit ? 'over' : pct > 85 ? 'warn' : '', style: `width:${pct}%` }));
 }
 
+// minuti esatti, anche mezzi minuti (DH al 50%): 52.5 -> "0:52:30"
+const mmExact = (min) => (Number.isInteger(min) ? mmToHm(min) : `${mmToHm(Math.floor(min))}:30`);
+
 function limitRow(label, value, limit) {
   return h('div', { class: 'limit-row' }, h('div', { class: 'row spread' }, h('span', { class: 'limit-label' }, label), h('span', { class: 'limit-value' }, h('b', { class: value > limit ? 'bad' : '' }, mmToHm(value)), h('span', { class: 'muted' }, ` / ${mmToHm(limit)}`))), meter(value, limit));
 }
@@ -95,8 +98,10 @@ function contractCard(key, days, today, view) {
     c.giro.length ? h('div', { class: 'cmp' }, h('span', {}, tr(`Giri macchina (${c.giro.length}) · contano come volate`, `Return ferries (${c.giro.length}) · count as flown`)), h('b', {}, mmToHm(c.giroMin))) : null,
     c.reinforced?.length ? h('div', { class: 'cmp' }, h('span', {}, tr(`DH reinforced (${c.reinforced.length}) · tariffa piena, fuori soglia`, `Reinforced DH (${c.reinforced.length}) · full rate, outside threshold`)), h('b', {}, mmToHm(c.reinforcedMin))) : null,
     c.injuryPdf ? h('div', { class: 'cmp' }, h('span', {}, tr('Giorni infortunio nel PDF (soglia non ridotta)', 'Injury days in the PDF (threshold not reduced)')), h('b', {}, String(c.injuryPdf))) : null,
-    c.positioning.length ? h('div', { class: 'cmp' }, h('span', {}, tr(`Posizionamenti DH (${c.positioning.length}) · fuori soglia`, `DH positioning (${c.positioning.length}) · outside threshold`)), h('span', {}, h('b', {}, mmToHm(c.posMin)), h('span', { class: 'muted' }, tr(` → valgono ${mmToHm(c.posPaidMin)}`, ` → worth ${mmToHm(c.posPaidMin)}`)))) : null,
+    c.positioning.length ? h('div', { class: 'cmp' }, h('span', {}, tr(`Posizionamenti DH (${c.positioning.length}) · fuori soglia`, `DH positioning (${c.positioning.length}) · outside threshold`)), h('span', {}, h('b', {}, mmToHm(c.posMin)), h('span', { class: 'muted' }, tr(` → valgono ${mmExact(c.posPaidMin)}`, ` → worth ${mmExact(c.posPaidMin)}`)))) : null,
     h('div', { class: 'cmp' }, h('span', {}, tr('Ferie e malattia nel mese', 'Leave and sick days this month')), h('b', {}, absentTxt || '0')),
+    h('div', { class: 'cmp' }, h('span', {}, tr('Soglia del mese', 'Month threshold')), h('b', {}, c.absent ? `50:00 − ${c.absent} × 1:40 = ${mmToHm(c.targetMin)}` : '50:00')),
+    c.medical ? h('div', { class: 'cmp' }, h('span', {}, tr(`Visite mediche (${c.medical}) · non riducono la soglia`, `Medical checks (${c.medical}) · do not reduce the threshold`)), h('b', {}, '0:00')) : null,
     h('div', { class: 'cmp' }, h('span', {}, tr('Malattia non presente nel PDF', 'Sick days not in the PDF')),
       h('span', { class: 'stepper' }, h('button', { class: 'btn secondary small', disabled: !c.extraSick, onclick: () => setSick(c.extraSick - 1) }, '−'), h('b', { style: 'margin:0 10px' }, String(c.extraSick)), h('button', { class: 'btn secondary small', onclick: () => setSick(c.extraSick + 1) }, '+'))),
     h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Come da contratto: ore di volo schedulate, simulatore compreso. I giri macchina (DH Neos dall’aeroporto di arrivo alla base) contano come ore volate; gli altri DH valgono al 50%, sono pagati a parte e non contano per la soglia; i trasferimenti a terra non contano. La soglia di 50 h scende di 1h40 per ogni giorno di ferie o malattia del mese. I DH reinforced sono a tariffa piena; il contratto non chiarisce se contano per la soglia, quindi qui restano fuori. Il giro macchina è riconosciuto dai dati del PDF senza matricola aeromobile: verifica i casi dubbi.', 'As per contract: scheduled flight hours, simulator included. Return ferries (Neos DH from the arrival airport to base) count as flown hours; other DH count at 50%, are paid separately and do not count for the threshold; ground transfers do not count. The 50 h threshold drops by 1h40 for each day of leave or sickness in the month. Reinforced DH are at full rate; the contract does not say whether they count for the threshold, so they stay out here. Return ferries are recognised from PDF data without the aircraft registration: check doubtful cases.')));
@@ -173,7 +178,7 @@ export function renderStats(view) {
       h('div', {}, h('div', { class: 'big-num' }, mmToHm(s.ft)), h('small', {}, 'Flight time (FT)')),
       h('div', { style: 'text-align:right' }, h('div', { class: 'big-num' }, mmToHm(s.dt)), h('small', {}, 'Duty time (DT)'))),
     h('div', { style: 'margin-top:12px' },
-      [[tr('Giorni di volo', 'Flight days'), s.flightDays], [tr('Settori', 'Sectors'), s.sectors], [tr('Notti in hotel', 'Hotel nights'), s.nights], [tr('Trasferimenti', 'Positioning'), s.transportDays], ['Stand-by', s.standbyDays], ['Reserve', s.reserveDays], [tr('Simulatore', 'Simulator'), `${s.simDays}${s.simFt ? ` (${mmToHm(s.simFt)} SIM FT)` : ''}`], [tr('Attività a terra', 'Ground duty'), s.groundDays], [tr('Riposi', 'Days off'), s.offDays], [tr('Ferie', 'Leave'), s.vacDays], [tr('Giorni X', 'X days'), s.restDays]]
+      [[tr('Giorni di volo', 'Flight days'), s.flightDays], [tr('Settori', 'Sectors'), s.sectors], [tr('Notti in hotel', 'Hotel nights'), s.nights], [tr('Trasferimenti', 'Positioning'), s.transportDays], ['Stand-by', s.standbyDays], ['Reserve', s.reserveDays], [tr('Simulatore', 'Simulator'), `${s.simDays}${s.simFt ? ` (${mmToHm(s.simFt)} SIM FT)` : ''}`], [tr('Attività a terra', 'Ground duty'), s.groundDays], [tr('Visite mediche', 'Medical checks'), s.medicalDays], [tr('Riposi', 'Days off'), s.offDays], [tr('Ferie', 'Leave'), s.vacDays], [tr('Giorni X', 'X days'), s.restDays]]
         .filter(([, v]) => v !== 0 && v !== '0')
         .map(([l, v]) => h('div', { class: 'cmp' }, h('span', {}, l), h('b', {}, v))))));
 

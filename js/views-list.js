@@ -60,6 +60,10 @@ export function daySummary(day) {
     out.title = day.code === 'RESERVE' ? 'Reserve' : 'Stand-by';
     if (tl.window) out.timeline = rng(tl.window.startMs, day.airport, tl.window.endMs, day.airport);
     if (day.airport) out.extra.push(day.airport);
+  } else if (day.kind === 'medical') {
+    out.title = tr('Visita medica', 'Medical check');
+    if (tl.window) out.timeline = rng(tl.window.startMs, day.airport, tl.window.endMs, day.airport);
+    out.extra.push([day.code, day.airport, ...day.notes].filter(Boolean).join(' · '));
   } else if (day.kind === 'vacation') out.title = tr('Ferie', 'Leave');
   return out;
 }
@@ -138,7 +142,7 @@ const lastChanged = () => [...state.imports].filter((i) => i.changes && !i.seen)
 
 export function nextDuty() {
   const today = todayIso();
-  return [...state.data.days.values()].filter((d) => d.date >= today && ['flight', 'transport', 'sim', 'ground', 'standby'].includes(d.kind)).sort((a, b) => a.date.localeCompare(b.date))[0];
+  return [...state.data.days.values()].filter((d) => d.date >= today && ['flight', 'transport', 'sim', 'ground', 'standby', 'medical'].includes(d.kind)).sort((a, b) => a.date.localeCompare(b.date))[0];
 }
 
 // "Turno cambiato" come in goDuty: per ogni giorno modificato, com'era PRIMA e com'è ORA.

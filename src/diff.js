@@ -6,7 +6,7 @@ const EN_LINE = [
   [/^Tipo: /, 'Type: '], [/^Orario: /, 'Times: '], [/^Tratta aggiunta: /, 'Leg added: '], [/^Tratta tolta: /, 'Leg removed: '],
   [/ partenza: /, ' departure: '], [/ arrivo: /, ' arrival: '], [/: equipaggio cambiato$/, ': crew changed'],
   [/\bAttività a terra\b/g, 'Ground duty'], [/\bTrasferimento\b/g, 'Positioning'], [/\bSimulatore\b/g, 'Simulator'], [/\bNessun servizio\b/g, 'No duty'],
-  [/\bGiorno X\b/g, 'Day X'], [/\bFerie\b/g, 'Leave'], [/\bVolo\b/g, 'Flight'], [/\bAltro\b/g, 'Other'],
+  [/\bGiorno X\b/g, 'Day X'], [/\bVisita medica\b/g, 'Medical check'], [/\bFerie\b/g, 'Leave'], [/\bVolo\b/g, 'Flight'], [/\bAltro\b/g, 'Other'],
 ];
 export const changeLine = (line) => (isEn() ? EN_LINE.reduce((s, [re, en]) => s.replace(re, en), line) : line);
 
@@ -17,7 +17,7 @@ const crewKey = (l) => (l.crew ? [...(l.crew.cockpit ?? []), ...(l.crew.cabin ??
 
 const fmtTime = (t) => (t ? `${t.slice(0, 2)}:${t.slice(2)}` : '—');
 
-const KIND_LABEL = { flight: 'Volo', transport: 'Trasferimento', standby: 'Stand-by', sim: 'Simulatore', ground: 'Attività a terra', off: 'OFF', vacation: 'Ferie', rest: 'Giorno X', blank: 'Nessun servizio', other: 'Altro' };
+const KIND_LABEL = { flight: 'Volo', transport: 'Trasferimento', standby: 'Stand-by', sim: 'Simulatore', ground: 'Attività a terra', medical: 'Visita medica', off: 'OFF', vacation: 'Ferie', rest: 'Giorno X', blank: 'Nessun servizio', other: 'Altro' };
 const dayLabel = (d) => (d.kind === 'standby' && d.code === 'RESERVE' ? 'Reserve' : KIND_LABEL[d.kind] ?? d.kind);
 
 // Elenco di frasi che descrivono cosa è cambiato tra due giorni.

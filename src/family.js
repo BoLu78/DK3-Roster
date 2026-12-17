@@ -90,7 +90,13 @@ export function buildFamilyIcs(days, airports, options = {}, nowMs = Date.now())
     // "A casa" solo per riposo e ferie: stand-by e reserve sono lavoro (reperibile), non tempo libero
     let title = tr('🏠 A casa', '🏠 Home');
     let description = '';
-    if (day.kind === 'vacation') title = tr('🏠 A casa · ferie', '🏠 Home · leave');
+    if (day.kind === 'medical') {
+      const tl = buildDayTimeline(day);
+      const hm = (ms) => localTime(ms, day.airport ?? base, airports, null)?.time ?? '?';
+      const window = tl.window ? `${hm(tl.window.startMs)}–${hm(tl.window.endMs)}` : '';
+      title = `🩺 ${tr('Visita medica', 'Medical check')}${window ? ` ${window}` : ''}`;
+      description = day.airport ?? '';
+    } else if (day.kind === 'vacation') title = tr('🏠 A casa · ferie', '🏠 Home · leave');
     else if (day.kind === 'standby') {
       const tl = buildDayTimeline(day);
       const hm = (ms) => localTime(ms, day.airport ?? base, airports, null)?.time ?? '?';

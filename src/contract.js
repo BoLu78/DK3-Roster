@@ -11,12 +11,17 @@ export const PER_DAY_MIN = 100; // 50 h / 30 giorni = 1h40 per ogni giorno di fe
 const SICK_RE = /^(SICK|SIC|MAL|MALATTIA|ILL|ILLNESS)\b/i;
 const INJURY_RE = /^(INJ|INJURY|INFORTUNIO)\b/i;
 const VACATION_RE = /^(HOL|VAC|LEAVE|FERIE)\b/i;
+const MEDICAL_RE = /^(RAD|MED|MED_PIL|MED_CAB|MED_CC)$/i;
 
 export function isSickDay(day) {
   return [day.code, day.duty, ...(day.notes ?? [])].some((c) => typeof c === 'string' && SICK_RE.test(c.trim()));
 }
 export function isInjuryDay(day) {
   return [day.code, day.duty, ...(day.notes ?? [])].some((c) => typeof c === 'string' && INJURY_RE.test(c.trim()));
+}
+// Visita medica: non è ferie/malattia, quindi non riduce la soglia e non dà ore di volo.
+export function isMedicalDay(day) {
+  return day.kind === 'medical' || MEDICAL_RE.test(day.code ?? '');
 }
 export function isVacationDay(day) {
   return day.kind === 'vacation' || [day.code, day.duty].some((c) => typeof c === 'string' && VACATION_RE.test(c.trim()));
@@ -59,7 +64,8 @@ export function contractMonth(days, { extraSick = 0, todayIso = null, base = 'MX
   const sickPdf = days.filter((d) => !isVacationDay(d) && isSickDay(d)).length;
   const injuryPdf = days.filter((d) => !isVacationDay(d) && !isSickDay(d) && isInjuryDay(d)).length;
   const extra = Math.max(0, extraSick | 0);
-  const absent = vacation + sickPdf + extra;
+  const medical = days.filter((d) => isMedicalDay(d)).length;
+  const absent = vacation + sickPdf + extra; // la visita medica non è un'assenza ai fini della soglia
   const targetMin = Math.max(0, BASE_MIN - absent * PER_DAY_MIN);
   const dh = dhSplit(days, base);
   const giroByDate = {};
@@ -74,5 +80,6 @@ export function contractMonth(days, { extraSick = 0, todayIso = null, base = 'MX
   const reinforcedMin = dh.reinforced.reduce((a, g) => a + g.min, 0);
   const flightMin = days.reduce((a, d) => a + hhmmToMinutes(d.ft), 0);
   const simMin = days.reduce((a, d) => a + hhmmToMinutes(d.simFt), 0);
-  return { baseMin: BASE_MIN, targetMin, ftMin, flightMin, simMin, doneMin, perDay, giro: dh.giro, giroMin, positioning: dh.positioning, posMin, posPaidMin: Math.round(posMin / 2), reinforced: dh.reinforced, reinforcedMin, reinforcedPaidMin: reinforcedMin, vacation, sickPdf, injuryPdf, extraSick: extra, absent, diffMin: ftMin - targetMin };
+  // posPaidMin è esatto e può finire in mezzo minuto (1:45 al 50% = 0:52:30)
+  return { baseMin: BASE_MIN, targetMin, ftMin, flightMin, simMin, doneMin, perDay, giro: dh.giro, giroMin, positioning: dh.positioning, posMin, posPaidMin: posMin / 2, reinforced: dh.reinforced, reinforcedMin, reinforcedPaidMin: reinforcedMin, vacation, sickPdf, injuryPdf, medical, extraSick: extra, absent, diffMin: ftMin - targetMin };
 }

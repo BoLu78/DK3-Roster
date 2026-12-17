@@ -198,8 +198,8 @@ function emptyDay(date, dow) {
   return {
     date,
     dow,
-    kind: 'blank', // flight | transport | standby | sim | off | blank
-    code: null, // OFF, STAND-BY, RESERVE ...
+    kind: 'blank', // flight | transport | standby | sim | ground | medical | off | vacation | rest | blank | other
+    code: null, // OFF, HOL, STAND-BY, RESERVE, RAD ...
     standbyType: null, // airport | other | reserve (OMA 7.1.11)
     unknownCodes: [],
     airport: null,
@@ -289,6 +289,12 @@ function applyRow(day, c) {
     if (standbyType) day.standbyType = standbyType;
     day.airport = c.dep;
     if (c.depTime && c.arrTime && !(c.depTime === '0000' && c.arrTime === '0000')) day.window = { start: c.depTime, end: c.arrTime };
+  } else if (/^(RAD|MED|MED_PIL|MED_CAB|MED_CC)$/i.test(duty)) {
+    // visita medica (striscia "Abs", es. RAD MXP 0800 0900 + riga MED-MXP):
+    // non è un trasferimento né attività a terra; orari e luogo restano in window/airport/note
+    day.code = duty.toUpperCase();
+    day.airport = c.dep;
+    if (c.depTime && c.arrTime && !(c.depTime === '0000' && c.arrTime === '0000')) day.window = { start: c.depTime, end: c.arrTime };
   } else if (/^(SICK|SIC|MAL|MALATTIA|ILL|ILLNESS|INJ|INJURY|INFORTUNIO)$/i.test(duty)) {
     day.code = duty.toUpperCase();
     day.airport = c.dep;
@@ -348,6 +354,7 @@ function applyRow(day, c) {
 // tipo di giornata dal contenuto, per i giorni che la striscia non copre
 function kindFromContent(day) {
   if (day.legs.some((l) => l.kind === 'flight')) return 'flight';
+  if (/^(RAD|MED|MED_PIL|MED_CAB|MED_CC)$/.test(day.code ?? '')) return 'medical';
   if (day.legs.some((l) => l.kind === 'ground')) return 'ground';
   if (day.legs.length) return 'transport';
   if (day.code === 'OFF') return 'off';
@@ -566,7 +573,7 @@ export function parseRoster(pages) {
   }
   for (const day of spill) {
     day.spill = true;
-    day.kind = day.legs.some((l) => l.kind === 'flight') ? 'flight' : day.code === 'OFF' ? 'off' : day.code === 'HOL' ? 'vacation' : day.code ? 'standby' : 'blank';
+    day.kind = kindFromContent(day);
   }
 
   // striscia riepilogativa -> tipo di giornata
@@ -577,7 +584,7 @@ export function parseRoster(pages) {
     const s = strip[day.date];
     if (s) {
       day.strip = s;
-      day.kind = s.type === 'X' ? kindOfX(day) : KIND[s.type] ?? 'other';
+      day.kind = s.type === 'X' ? kindOfX(day) : KIND[s.type] ?? kindFromContent(day); // "Abs" e tipi nuovi: decide il contenuto (RAD = visita medica)
     } else day.kind = kindFromContent(day); // giorno oltre la striscia
     // le attività di terra sono simulatore solo se la striscia dice Sim (o, senza striscia, dal codice)
     for (const l of day.legs) {

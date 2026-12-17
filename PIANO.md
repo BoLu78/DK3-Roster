@@ -270,3 +270,20 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
 - Archivio IndexedDB degli equipaggi importati eliminato in sicurezza
   (DB v3) senza toccare turni e nomi manuali; backup v1.22.0 con campo
   `crewLegs` ripristinabili ignorando quel campo.
+
+### Visita medica RAD e soglia 50 ore (v1.22.2)
+
+- Il codice `RAD` (striscia `Abs`, con orari, aeroporto e riga luogo tipo
+  `MED-MXP`) non è più un codice sconosciuto: nuovo tipo giornata `medical`
+  (anche `MED_PIL`/`MED_CAB`/`MED_CC`), mostrato in lista, calendario,
+  dettaglio ed export con orari UTC e locali.
+- Regola contrattuale: il giorno della visita medica non è né riposo né
+  servizio e il giorno prima deve essere un giorno locale libero (avviso se
+  non lo è). Non entra in FT/DT, duty cumulativo, riposi contrattuali o
+  soglia 50 ore e non riduce la soglia come ferie/malattia.
+- Soglia 50 ore verificata sul contratto piloti: ore schedulate volo +
+  simulatore; soglia ridotta di 1,667 h (1h40) per giorno di ferie/malattia
+  (es. 9 giorni: 50:00 − 9×1:40 = 35:00); positioning DH al 50% pagato a
+  parte e fuori soglia (mezzi minuti esatti, es. 1:45 → 0:52:30),
+  trasferimenti a terra e stand-by fuori. Formula mostrata in Statistiche.
+  Dettagli cabina (Allegato B) ancora da confermare.

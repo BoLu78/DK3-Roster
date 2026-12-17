@@ -164,6 +164,12 @@ export function buildIcs(days, airports, options = {}, nowMs = Date.now()) {
   }
   for (const day of [...days].filter((d) => !d.spill).sort((a, b) => a.date.localeCompare(b.date))) {
     if (!inRange(day.date)) continue;
+    if (day.kind === 'medical' && scope === 'all') {
+      const tl = buildDayTimeline(day);
+      const name = tr('Visita medica', 'Medical check');
+      event(slotUid(day.date), name, day.airport, [name, day.code, day.airport, ...(day.notes ?? [])].filter(Boolean).join(' · '), tl.window?.startMs, tl.window?.endMs, day.date);
+      continue;
+    }
     if (day.kind === 'standby' && scope === 'all') {
       const tl = buildDayTimeline(day);
       const name = day.code === 'RESERVE' ? 'Reserve' : 'Stand-by';

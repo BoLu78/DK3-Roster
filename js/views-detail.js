@@ -167,8 +167,8 @@ function body(day) {
   const parts = [];
   const isExt = day.flags.includes('E_FDP');
   const hero = h('div', { class: `hero ${k.cls}${isExt ? ' ext' : ''}` }, h('span', { class: 'pill' }, k.label), isExt ? h('span', { class: 'pill extpill' }, 'EXTENSION') : null,
-    h('div', { class: 'big' }, day.kind === 'flight' || day.kind === 'transport' ? arrowRoute(day) : day.kind === 'sim' ? tr('Simulatore', 'Simulator') : day.kind === 'ground' ? tr('Attività a terra', 'Ground duty') : day.kind === 'off' ? 'OFF' : day.kind === 'vacation' ? tr('Ferie', 'Leave') : day.kind === 'rest' ? tr('Giorno X', 'Day X') : day.kind === 'standby' ? k.label : tr('Nessun servizio', 'No duty')),
-    day.kind === 'standby' && tl.window ? h('div', {}, timeEl(times(tl.window.startMs, day.airport, ref)), ' → ', timeEl(times(tl.window.endMs, day.airport, ref))) : null);
+    h('div', { class: 'big' }, day.kind === 'flight' || day.kind === 'transport' ? arrowRoute(day) : day.kind === 'sim' ? tr('Simulatore', 'Simulator') : day.kind === 'ground' ? tr('Attività a terra', 'Ground duty') : day.kind === 'off' ? 'OFF' : day.kind === 'vacation' ? tr('Ferie', 'Leave') : day.kind === 'rest' ? tr('Giorno X', 'Day X') : day.kind === 'standby' || day.kind === 'medical' ? k.label : tr('Nessun servizio', 'No duty')),
+    (day.kind === 'standby' || day.kind === 'medical') && tl.window ? h('div', {}, timeEl(times(tl.window.startMs, day.airport, ref)), ' → ', timeEl(times(tl.window.endMs, day.airport, ref))) : null);
   parts.push(hero);
 
   for (const t of tailLines(day.date)) parts.push(h('div', { class: 'card', style: 'padding:10px 14px' }, t));
@@ -237,6 +237,7 @@ function body(day) {
       h('span', { class: 'hc-txt' }, h('b', {}, tr('Equipaggio', 'Crew')), h('small', { class: 'muted' }, tr(`${crewCount(day)} persone in servizio`, `${crewCount(day)} people on duty`))),
       h('span', { class: 'chev' }, '›')));
   }
+  if (day.kind === 'medical') parts.push(h('p', { class: 'muted', style: 'margin:6px 4px 0;font-size:13px' }, tr('Visita medica: non conta come riposo né come servizio e non entra in FT, DT o soglia 50 ore. Il giorno prima deve essere un giorno locale libero.', 'Medical check: it counts as neither rest nor duty and does not enter FT, DT or the 50-hour threshold. The day before must be a local day off.')));
   if (day.notes.length) parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Note', 'Notes')), day.notes.map((n) => h('div', {}, n))));
   // giorno senza voli ma con hotel (pernottamento): meteo del luogo
   const stay = day.hotel?.airport;
