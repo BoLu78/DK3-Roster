@@ -145,16 +145,16 @@ export function renderMore(view) {
     h('option', { value: 'cabin', selected: s.role === 'cabin' }, tr('Assistente di volo', 'Cabin crew')));
   roleSel.addEventListener('change', () => { s.role = roleSel.value || null; saveSettings(); actions.ftlChanged(); });
   const sbySel = h('select', { 'aria-label': tr('Tipo di stand-by predefinito', 'Default standby type') },
-    h('option', { value: 'other', selected: s.standbyDefault !== 'airport' }, tr('Non aeroportuale (25% duty, max 16 h)', 'Other standby (25% duty, max 16 h)')),
-    h('option', { value: 'airport', selected: s.standbyDefault === 'airport' }, tr('Aeroportuale (100% duty, max 10 h)', 'Airport standby (100% duty, max 10 h)')));
+    h('option', { value: 'other', selected: s.standbyDefault !== 'airport' }, tr('Non aeroportuale (25%, max 16 h)', 'Other (25%, max 16 h)')),
+    h('option', { value: 'airport', selected: s.standbyDefault === 'airport' }, tr('Aeroportuale (100%, max 10 h)', 'Airport (100%, max 10 h)')));
   sbySel.addEventListener('change', () => { s.standbyDefault = sbySel.value; saveSettings(); actions.ftlChanged(); });
   const seniority = h('input', { type: 'number', min: 0, max: 50, value: s.seniorityYears ?? '', inputmode: 'numeric', 'aria-label': tr('Anni di anzianità aziendale', 'Years of company seniority') });
   seniority.addEventListener('change', () => { s.seniorityYears = seniority.value === '' ? null : Math.max(0, Math.min(50, Number(seniority.value) || 0)); saveSettings(); actions.refresh(); });
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Ruolo e regole', 'Role and rules')),
     h('label', { class: 'field' }, h('span', {}, tr('Ruolo', 'Role')), roleSel),
-    h('label', { class: 'field' }, h('span', {}, tr('Stand-by nel PDF senza tipo chiaro', 'Standby in the PDF with no clear type')), sbySel),
-    h('label', { class: 'field' }, h('span', {}, tr('Anzianità aziendale (anni, per le ferie)', 'Company seniority (years, for leave)')), seniority),
-    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Se il PDF distingue lo stand-by aeroportuale, l’app usa quel tipo; altrimenti vale questa scelta. Per gli assistenti la soglia è 50 ore come per i piloti, ma i dettagli del contratto cabina restano da confermare.', 'If the PDF marks airport standby, the app uses that type; otherwise this choice applies. Cabin crew also have the 50-hour threshold, but cabin contract details still need confirmation.'))));
+    h('label', { class: 'field' }, h('span', {}, tr('Stand-by senza tipo chiaro', 'Standby with unclear type')), sbySel),
+    h('label', { class: 'field' }, h('span', {}, tr('Anzianità (anni, ferie)', 'Seniority (years, leave)')), seniority),
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Percentuali e massimi sono il conteggio duty dello stand-by. Se il PDF distingue lo stand-by aeroportuale, l’app usa quel tipo; altrimenti vale questa scelta. Per gli assistenti la soglia è 50 ore come per i piloti, ma i dettagli del contratto cabina restano da confermare.', 'Percentages and maxima are how standby counts as duty. If the PDF marks airport standby, the app uses that type; otherwise this choice applies. Cabin crew also have the 50-hour threshold, but cabin contract details still need confirmation.'))));
 
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Guida rapida e novità', 'Quick guide and what’s new')),
     h('details', { class: 'howto' }, h('summary', {}, tr('Come si usa', 'How to use it')),
@@ -165,6 +165,7 @@ export function renderMore(view) {
         h('li', {}, tr('Fai ogni tanto un backup da qui sotto e conservalo dove tieni i documenti importanti.', 'Make a backup below from time to time and keep it with your important documents.')))),
     h('details', { class: 'howto' }, h('summary', {}, tr(`Novità versione ${VERSION}`, `What’s new in ${VERSION}`)),
       h('ul', {},
+        h('li', {}, tr('Corretta l’impaginazione delle impostazioni su iPhone: etichette e menu non sbordano più.', 'Fixed settings layout on iPhone: labels and menus no longer overflow.')),
         h('li', {}, tr('Avvisi se importi un PDF di un’altra persona o più vecchio di quello presente.', 'Warnings if you import someone else’s PDF or an older one.')),
         h('li', {}, tr('Stand-by aeroportuale e non aeroportuale con regole diverse; riduzioni FDP e tetto 16 h.', 'Airport and other standby with different rules; FDP reductions and the 16 h cap.')),
         h('li', {}, tr('Ruolo pilota/assistente, limiti annuali, riposi contrattuali e saldo ferie.', 'Pilot/cabin role, annual limits, contractual days off and leave balance.')),
@@ -195,8 +196,8 @@ export function renderMore(view) {
   // export .ics (un'unica scheda: formato completo oppure semplice per la famiglia)
   const keys = monthKeys();
   if (keys.length) {
-    const format = h('select', {}, h('option', { value: 'full', selected: s.icsFormat !== 'family' }, tr('Completo (con i dettagli del servizio)', 'Full (with duty details)')), h('option', { value: 'family', selected: s.icsFormat === 'family' }, tr('Famiglia (casa, rotta, notti)', 'Family (home, route, nights)')));
-    const scope = h('select', {}, h('option', { value: 'all', selected: s.icsScope === 'all' }, tr('Voli, trasferimenti, sim, stand-by', 'Flights, positioning, sim, standby')), h('option', { value: 'flights', selected: s.icsScope === 'flights' }, tr('Solo voli', 'Flights only')));
+    const format = h('select', {}, h('option', { value: 'full', selected: s.icsFormat !== 'family' }, tr('Completo', 'Full')), h('option', { value: 'family', selected: s.icsFormat === 'family' }, tr('Famiglia', 'Family')));
+    const scope = h('select', {}, h('option', { value: 'all', selected: s.icsScope === 'all' }, tr('Voli e servizi', 'Flights and duties')), h('option', { value: 'flights', selected: s.icsScope === 'flights' }, tr('Solo voli', 'Flights only')));
     const month = h('select', {}, h('option', { value: '' }, tr('Tutti i mesi', 'All months')), keys.map((k) => h('option', { value: k, selected: k === state.month }, fmtMonth(k))));
     const alarm = h('select', {}, [[0, tr('Nessuno', 'None')], [60, tr('1 ora prima', '1 hour before')], [120, tr('2 ore prima', '2 hours before')], [180, tr('3 ore prima', '3 hours before')], [720, tr('12 ore prima', '12 hours before')]].map(([v, l]) => h('option', { value: v, selected: s.icsAlarm === v }, l)));
     const fnum = h('input', { type: 'checkbox', checked: s.familyFlightNumbers });

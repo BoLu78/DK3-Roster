@@ -217,3 +217,9 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
   informative meteo/famiglia precise, accessibilità (focus, testi, tastiera).
 - Restano da confermare con dati reali anonimi: codici PDF stand-by
   aeroportuale/malattia/ferie cabina e dettagli Allegato B assistenti.
+
+### Impaginazione impostazioni iPhone (v1.21.1)
+
+- Righe `label.field` con wrap: etichetta e select/input non si schiacciano e
+  non sbordano a 375-430 px (select nativo iOS dimensionato sul testo lungo);
+  opzioni stand-by e export accorciate, dettaglio nella nota.

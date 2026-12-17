@@ -195,9 +195,28 @@ small, .muted { color: var(--muted); }
 .list button, .list a { display: flex; width: 100%; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid var(--sep); text-align: left; color: var(--text); text-decoration: none; }
 .list > :first-child { border-top: 0; }
 .list .chev { color: var(--muted); }
-label.field { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; }
-select, input[type=number] { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--sep); background: var(--card); color: var(--text); }
-input[type=number] { width: 72px; text-align: right; }
+/* Righe impostazioni: su iPhone il select nativo si dimensiona sul testo più
+   lungo dell'opzione, quindi senza wrap schiaccia l'etichetta e sborda.
+   Etichetta e controllo possono andare a capo: se non stanno affiancati con
+   larghezze leggibili, il controllo va sotto a tutta larghezza. */
+label.field { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 8px 0; max-width: 100%; }
+label.field > span { flex: 1 1 150px; min-width: min(150px, 100%); overflow-wrap: break-word; }
+label.field > select { flex: 1 1 190px; min-width: 0; max-width: 100%; }
+label.field > input[type=text] { flex: 0 1 8em; min-width: 0; max-width: 100%; }
+label.field > input[type=checkbox] { flex: none; margin-left: auto; width: 22px; height: 22px; }
+select, input[type=number], input[type=text] { font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--sep); background: var(--card); color: var(--text); max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+input[type=number] { width: 72px; flex: none; text-align: right; }
+.list button > span, .list a > span { min-width: 0; overflow-wrap: break-word; }
+.btn { overflow-wrap: break-word; }
+.cmp > span { min-width: 0; overflow-wrap: break-word; } .cmp > b { flex: none; text-align: right; }
+.fdp-row > span { min-width: 0; overflow-wrap: break-word; } .fdp-row > b { flex: none; }
+.ev .lb { min-width: 0; overflow-wrap: break-word; } .ev .tm { flex: none; }
+.seg button { min-width: 0; overflow-wrap: break-word; }
+.crewseg { flex-wrap: wrap; } .crewseg > span { flex: 1 1 110px; min-width: min(110px, 100%); }
+.crewseg select { min-width: 0; max-width: 100%; font-size: 16px; }
+.crewseg .seg { min-width: 0; }
+.hs-row > span { min-width: 0; overflow-wrap: break-word; } .hs-row > a, .hs-row > b { flex: none; }
+.offblock > span { min-width: 0; overflow-wrap: break-word; } .offblock > b { flex: none; }
 .empty-state { text-align: center; padding: 60px 20px 20px; }
 .empty-state .ico { font-size: 60px; }
 .empty-state h2 { font-size: 24px; margin: 12px 0 8px; }
@@ -287,7 +306,7 @@ input[type=number] { width: 72px; text-align: right; }
 .list .more-link { display: block; width: 100%; text-align: center; color: var(--accent, #0a84ff); font-weight: 600; padding: 12px; background: none; border: 0; }
 .howto { margin-top: 10px; font-size: 13.5px; } .howto summary { font-weight: 700; color: var(--accent); padding: 6px 0; cursor: pointer; }
 .howto p, .howto li { margin: 6px 0; line-height: 1.4; } .howto ol { padding-left: 20px; margin: 6px 0; }
-.crewseg select { flex: 1; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 10px; border: 0; background: var(--chip); color: var(--text); }
+.crewseg select { flex: 1 1 170px; font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 10px; border: 0; background: var(--chip); color: var(--text); }
 .limitedby { font-size: 13px; font-weight: 700; margin: 0 0 10px; padding: 6px 10px; border-radius: 10px; }
 .limitedby.cabin { color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, transparent); }
 .limitedby.pilots { color: var(--muted); background: var(--chip); }
