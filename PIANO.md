@@ -283,7 +283,7 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
   soglia 50 ore e non riduce la soglia come ferie/malattia.
 - Soglia 50 ore verificata sul contratto piloti: ore schedulate volo +
   simulatore; soglia ridotta di 1,667 h (1h40) per giorno di ferie/malattia
-  (es. 9 giorni: 50:00 − 9×1:40 = 35:00); positioning DH al 50% pagato a
+  (es. 5 giorni: 50:00 − 5×1:40 = 41:40); positioning DH al 50% pagato a
   parte e fuori soglia (mezzi minuti esatti, es. 1:45 → 0:52:30),
   trasferimenti a terra e stand-by fuori. Formula mostrata in Statistiche.
   Dettagli cabina (Allegato B) ancora da confermare.
