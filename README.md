@@ -15,6 +15,16 @@ direttamente sul telefono. Funziona per piloti e assistenti di volo.
 5. A ogni nuovo roster importa il PDF nuovo: l'app evidenzia le modifiche.
 6. Ogni tanto salva un backup da **Altro → Backup** e conservalo in un posto sicuro.
 
+## Equipaggi da NetLine (facoltativo)
+
+Il PDF riporta solo le sigle dei colleghi. In **Altro → Equipaggi da NetLine**
+trovi un segnalibro da creare una volta sola nel browser: aprendo NetLine con
+il tuo login e toccando il segnalibro, scarichi un file con gli equipaggi del
+mese e lo importi nell'app, così nei voli compaiono i nomi veri. Niente
+password date all'app e niente server: il file contiene nomi di colleghi,
+tienilo solo per te e non condividerlo. Prima di dare il segnalibro ai
+colleghi, verifica la policy aziendale.
+
 ## Privacy
 
 - I turni restano **solo sul tuo telefono** (IndexedDB): niente account,

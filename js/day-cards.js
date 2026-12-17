@@ -13,7 +13,8 @@ import { wxChip } from './weather-ui.js';
 import { ftlChip, tailLines } from './views-list.js';
 import { transportLabel, airportDisplayName } from '../src/labels.js';
 import { groupPositioningLegs, transferWaits } from '../src/transfer.js';
-import { showCrew } from './crew-sheet.js';
+import { showCrew, importedCrewFor } from './crew-sheet.js';
+import { pilotSummary, displayName } from '../src/crew.js';
 
 const dur = (min) => (min == null ? '' : `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`);
 const cityOf = (apt) => airportDisplayName(state.data.airports[apt]?.name);
@@ -29,7 +30,9 @@ function timeCell(ms, apt, date, align = 'left') {
 function legCard(e, date, day) {
   const l = e.leg;
   const flight = l.kind === 'flight';
-  const crew = l.crew ? l.crew.cockpit.length + l.crew.cabin.length : 0;
+  const imported = importedCrewFor(day, day.legs.indexOf(l));
+  const crew = imported?.crew.length ?? (l.crew ? l.crew.cockpit.length + l.crew.cabin.length : 0);
+  const pilots = imported ? pilotSummary(imported, state.settings.crewNames) : null;
   const head = flight
     ? h('div', { class: 'dc-head' }, h('b', {}, `${l.airline ?? ''}${l.number ?? ''}`), h('span', { class: 'muted' }, l.ac ?? ''))
     : h('div', { class: 'dc-head' }, h('b', {}, l.kind === 'transport' ? `${transportLabel(l, state.data.airports).icon} ${transportLabel(l, state.data.airports).name}` : `🎓 ${l.code ?? tr('Attività', 'Activity')}`), h('span', { class: 'muted' }, l.kind === 'transport' ? transportLabel(l).detail ?? '' : ''));
@@ -46,6 +49,7 @@ function legCard(e, date, day) {
       timeCell(e.depMs, l.dep, date),
       crew ? h('button', { class: 'dc-crew muted', title: tr('Equipaggio', 'Crew'), onclick: (ev) => { ev.stopPropagation(); showCrew(day); } }, '👥 ', crew) : h('span', {}),
       e.arrMs != null ? timeCell(e.arrMs, l.arr ?? l.dep, date, 'right') : h('span', {})),
+    pilots ? h('div', { class: 'dc-crew-names' }, `👥 ${pilots}`) : null,
     l.kind === 'ground' && l.note ? h('div', { class: 'muted dc-note' }, l.note) : null);
 }
 
@@ -61,7 +65,9 @@ function transferCard(g, date, day) {
   // l'ultimo tratto può essere la navetta in città (PSR-PSR): l'arrivo è comunque quello
   const to = last.leg.arr ?? last.leg.dep;
   const icons = [...new Set(g.items.map((e) => transportLabel(e.leg, state.data.airports).icon))].join(' ');
-  const crew = Math.max(0, ...g.items.map((e) => (e.leg.crew ? e.leg.crew.cockpit.length + e.leg.crew.cabin.length : 0)));
+  const crew = Math.max(0, ...g.items.map((e) => importedCrewFor(day, day.legs.indexOf(e.leg))?.crew.length ?? (e.leg.crew ? e.leg.crew.cockpit.length + e.leg.crew.cabin.length : 0)));
+  const dhNames = g.items.map((e) => importedCrewFor(day, day.legs.indexOf(e.leg))).filter(Boolean)
+    .flatMap((r) => r.crew.filter((m) => m.deadhead).map((m) => displayName(m.name))).filter(Boolean);
   // "16:15–17:30 LT" (ora locale se nota, altrimenti UTC con z); +1 se il giorno dopo
   const span = (e) => {
     const a = times(e.depMs, e.leg.dep, date);
@@ -93,7 +99,8 @@ function transferCard(g, date, day) {
       h('span', { class: 'dc-iata right' }, to ?? '')),
     h('div', { class: 'dc-cities' }, h('small', {}, cityOf(from)), h('small', { class: 'right' }, cityOf(to))),
     h('div', { class: 'dc-times' }, timeCell(first.depMs, from, date), h('span', {}), last.arrMs != null ? timeCell(last.arrMs, to, date, 'right') : h('span', {})),
-    h('div', { class: 'tr-legs' }, rows));
+    h('div', { class: 'tr-legs' }, rows),
+    dhNames.length ? h('div', { class: 'dc-crew-names' }, `👥 DH ${[...new Set(dhNames)].join(' · ')}`) : null);
 }
 
 function freeCard(day) {

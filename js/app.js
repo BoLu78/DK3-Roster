@@ -3,7 +3,8 @@ import { h, fmtMonth, todayIso } from './util.js';
 import { state, actions, hasData, monthKeys, saveSettings } from './state.js';
 import { VERSION } from './version.js';
 import { checkForUpdate } from './update.js';
-import { allImports, addImport, putImport } from './db.js';
+import { allImports, addImport, putImport, allCrewLegs } from './db.js';
+import { matchImportedCrew } from '../src/crew.js';
 import { mergeImports, pendingChangeDates } from '../src/merge.js';
 import { analyze } from '../src/ftl.js';
 import { dutyTails } from '../src/tails.js';
@@ -55,6 +56,8 @@ actions.ftlChanged = (date) => {
 async function load() {
   state.imports = await allImports();
   state.data = mergeImports(state.imports);
+  try { state.crewLegs = await allCrewLegs(); } catch { state.crewLegs = []; }
+  state.crewByLeg = matchImportedCrew([...state.data.days.values()], state.crewLegs).byLeg;
   state.pending = pendingChangeDates(state.imports);
   computeFtl();
   const keys = monthKeys();
@@ -106,7 +109,7 @@ function versionBanner() {
   if (!state.imports.length || state.settings.lastSeenVersion === VERSION) return null;
   return h('div', { class: 'card update-banner', role: 'status' },
     h('b', {}, tr(`Novità nella versione ${VERSION}`, `What’s new in version ${VERSION}`)),
-    h('p', { class: 'muted' }, tr('Guardie import, stand-by aeroportuale, ruolo pilota/assistente, limiti annuali, backup completo e guida iniziale. Dettagli in Altro → Novità.', 'Import guards, airport standby, pilot/cabin role, annual limits, full backup and a starter guide. Details in More → What’s new.')),
+    h('p', { class: 'muted' }, tr('Equipaggi da NetLine: con il segnalibro in Altro scarichi gli equipaggi del mese e li importi qui, solo su questo telefono. Dettagli in Altro → Equipaggi da NetLine.', 'Crew from NetLine: with the bookmark in More you download the month’s crews and import them here, on this phone only. Details in More → Crew from NetLine.')),
     h('button', { class: 'btn secondary small', onclick: () => { state.settings.lastSeenVersion = VERSION; saveSettings(); render(); } }, tr('Ho capito', 'Got it')));
 }
 
