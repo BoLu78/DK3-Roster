@@ -262,27 +262,11 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
 - Tocco sulla card = dettaglio del giorno (già esistente), dove ogni tratta
   ha la sua scheda completa e tra una tratta e l'altra si vede l'attesa.
 
-### Equipaggi da NetLine (v1.22.0)
+### Rimozione equipaggi da NetLine (v1.22.1)
 
-- Il PDF non contiene i nomi (solo sigle) e il download NetLine non ha
-  un'opzione equipaggio: i nomi esistono solo in Flight Details, tratta per
-  tratta ("CREW MEMBERS ON THIS LEG"). Niente credenziali, niente backend:
-  export/import guidato in due tocchi.
-- Bookmarklet (`tools/netline-crew-bookmarklet.js`, sorgente leggibile;
-  l'app genera il codice da copiare/trascinare in Altro → Equipaggi da
-  NetLine): eseguito nella pagina NetLine già autenticata, naviga in sola
-  lettura le rotte hash pairing/tratta del proprio roster, attende la
-  stabilizzazione della SPA, parsa le schede crew dal DOM e scarica
-  `dk3-equipaggi-AAAA-MM.json`. Nessun token letto, nessuna chiamata a
-  server terzi, pausa tra le tratte, progresso e annulla in pagina.
-- Import in DK3 (`src/crew.js`): validazione, matching per data UTC
-  partenza + volo + dep (arr/orari/seq per disambiguare, tolleranza ±1
-  giorno a cavallo mezzanotte), salvataggio IndexedDB sul dispositivo,
-  incluso nel backup v2, mai nel calendario famiglia. Esito import con
-  tratte agganciate/non trovate; rimozione equipaggi importati.
-- Visualizzazione: nomi piloti discreti nelle card lista, elenco completo
-  per tratta nel dettaglio e nella scheda equipaggio. Precedenza nomi:
-  import NetLine > nome manuale (mai cancellato) > sigla PDF.
-- Da verificare in NetLine reale (bookmarklet best-effort su DOM): esecuzione
-  segnalibro su iPhone, file scaricato, policy aziendale prima di
-  distribuirlo ai colleghi.
+- Su richiesta dell'utente rimossa la funzione introdotta in v1.22.0
+  (segnalibro, import JSON, nomi importati nei voli): app tornata al
+  comportamento precedente, con sigle del PDF e nomi scritti a mano.
+- Archivio IndexedDB degli equipaggi importati eliminato in sicurezza
+  (DB v3) senza toccare turni e nomi manuali; backup v1.22.0 con campo
+  `crewLegs` ripristinabili ignorando quel campo.

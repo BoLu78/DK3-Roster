@@ -12,8 +12,6 @@ export const state = {
   pending: new Map(), // date -> modifica non ancora vista
   tails: new Map(), // data locale -> fine di servizi iniziati il giorno prima
   ftl: null, // risultato del controllo FTL (src/ftl.js)
-  crewLegs: [], // equipaggi importati da NetLine (record per tratta, solo su questo dispositivo)
-  crewByLeg: new Map(), // `${data}|${indice tratta}` -> record equipaggio agganciato
   weather: { cache: {}, at: 0, error: null, busy: false }, // previsioni salvate sul telefono
   tab: 'list',
   month: null,

@@ -16,7 +16,7 @@ import { airlineNote } from '../src/airlines.js';
 import { tr } from '../src/i18n.js';
 import { changeLine } from '../src/diff.js';
 import { showHotel } from './hotel-sheet.js';
-import { showCrew, crewCount, importedCrewFor, importedCrewList } from './crew-sheet.js';
+import { showCrew, crewCount } from './crew-sheet.js';
 import { hotelInfo } from '../src/hotel.js';
 import { transportLabel, airportDisplayName } from '../src/labels.js';
 
@@ -50,8 +50,7 @@ function legCard(item, day, legIndex) {
       leg.arr ? pt(leg.arr, arr, true) : h('div')),
     off != null ? h('div', { class: 'info' }, `${tr('Fuso di', 'Time zone of')} ${leg.dep}: UTC${off >= 0 ? '+' : ''}${off}`) : null,
     leg.takeoff || leg.landing ? h('div', {}, h('span', { class: 'pf' }, [leg.takeoff ? tr('Decollo', 'Take-off') : null, leg.landing ? tr('Atterraggio', 'Landing') : null].filter(Boolean).join(' + '))) : null,
-    leg.note ? h('div', { class: 'info' }, leg.note) : null,
-    importedCrewList(importedCrewFor(day, legIndex)));
+    leg.note ? h('div', { class: 'info' }, leg.note) : null);
 }
 
 const STATE_TXT = () => ({
@@ -235,7 +234,7 @@ function body(day) {
   if (crewCount(day)) {
     parts.push(h('button', { class: 'card hotel hotel-card', onclick: () => showCrew(day) },
       h('span', { class: 'hc-ico' }, '👥'),
-      h('span', { class: 'hc-txt' }, h('b', {}, tr('Equipaggio', 'Crew')), h('small', { class: 'muted' }, tr(`${crewCount(day)} persone in servizio${state.crewLegs.length ? ' · nomi da NetLine' : ''}`, `${crewCount(day)} people on duty${state.crewLegs.length ? ' · names from NetLine' : ''}`))),
+      h('span', { class: 'hc-txt' }, h('b', {}, tr('Equipaggio', 'Crew')), h('small', { class: 'muted' }, tr(`${crewCount(day)} persone in servizio`, `${crewCount(day)} people on duty`))),
       h('span', { class: 'chev' }, '›')));
   }
   if (day.notes.length) parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Note', 'Notes')), day.notes.map((n) => h('div', {}, n))));

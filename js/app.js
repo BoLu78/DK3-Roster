@@ -3,8 +3,7 @@ import { h, fmtMonth, todayIso } from './util.js';
 import { state, actions, hasData, monthKeys, saveSettings } from './state.js';
 import { VERSION } from './version.js';
 import { checkForUpdate } from './update.js';
-import { allImports, addImport, putImport, allCrewLegs } from './db.js';
-import { matchImportedCrew } from '../src/crew.js';
+import { allImports, addImport, putImport } from './db.js';
 import { mergeImports, pendingChangeDates } from '../src/merge.js';
 import { analyze } from '../src/ftl.js';
 import { dutyTails } from '../src/tails.js';
@@ -56,8 +55,6 @@ actions.ftlChanged = (date) => {
 async function load() {
   state.imports = await allImports();
   state.data = mergeImports(state.imports);
-  try { state.crewLegs = await allCrewLegs(); } catch { state.crewLegs = []; }
-  state.crewByLeg = matchImportedCrew([...state.data.days.values()], state.crewLegs).byLeg;
   state.pending = pendingChangeDates(state.imports);
   computeFtl();
   const keys = monthKeys();
@@ -109,7 +106,7 @@ function versionBanner() {
   if (!state.imports.length || state.settings.lastSeenVersion === VERSION) return null;
   return h('div', { class: 'card update-banner', role: 'status' },
     h('b', {}, tr(`Novità nella versione ${VERSION}`, `What’s new in version ${VERSION}`)),
-    h('p', { class: 'muted' }, tr('Equipaggi da NetLine: con il segnalibro in Altro scarichi gli equipaggi del mese e li importi qui, solo su questo telefono. Dettagli in Altro → Equipaggi da NetLine.', 'Crew from NetLine: with the bookmark in More you download the month’s crews and import them here, on this phone only. Details in More → Crew from NetLine.')),
+    h('p', { class: 'muted' }, tr('Rimossa la funzione equipaggi da NetLine: l’app torna come prima, con sigle del PDF e nomi scritti a mano. Turni e impostazioni restano.', 'The NetLine crew feature has been removed: the app is back to PDF codes and hand-written names. Roster and settings are kept.')),
     h('button', { class: 'btn secondary small', onclick: () => { state.settings.lastSeenVersion = VERSION; saveSettings(); render(); } }, tr('Ho capito', 'Got it')));
 }
 

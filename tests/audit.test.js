@@ -93,4 +93,7 @@ test('backup v2 validato prima del ripristino', () => {
   assert.equal(validateBackup(good).ok, true);
   assert.equal(validateBackup({ app: 'dk3-roster', version: 2, imports: [{ roster: { meta: {}, days: [] } }] }).ok, false);
   assert.equal(validateBackup({ app: 'altro', version: 2, imports: [] }).ok, false);
+  // backup 1.22.0 con equipaggi importati: campo ignorato, ripristino ok
+  assert.equal(validateBackup({ ...good, crewLegs: [{ key: 'x', crew: [] }] }).ok, true);
+  assert.equal('crewLegs' in good, false);
 });

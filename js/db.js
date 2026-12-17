@@ -1,16 +1,17 @@
 // Archivio sul dispositivo (IndexedDB). I turni non escono mai dal telefono.
 const NAME = 'dk3-roster';
 const STORE = 'imports';
-const CREW_STORE = 'crew';
+const LEGACY_CREW_STORE = 'crew'; // equipaggi NetLine 1.22.0: rimosso in 1.22.1
 
 function open() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(NAME, 2);
+    const req = indexedDB.open(NAME, 3);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
-      // equipaggi importati da NetLine (file JSON locale): solo su questo dispositivo
-      if (!db.objectStoreNames.contains(CREW_STORE)) db.createObjectStore(CREW_STORE, { keyPath: 'key' });
+      // 1.22.1: elimina solo il vecchio archivio equipaggi importati;
+      // turni e nomi manuali (impostazioni) non vengono toccati.
+      if (db.objectStoreNames.contains(LEGACY_CREW_STORE)) db.deleteObjectStore(LEGACY_CREW_STORE);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -38,7 +39,6 @@ const wrap = (req) => new Promise((res, rej) => {
 });
 
 const importsTx = (mode, fn) => tx([STORE], mode, (t, set) => fn(t.objectStore(STORE), set));
-const crewTx = (mode, fn) => tx([CREW_STORE], mode, (t, set) => fn(t.objectStore(CREW_STORE), set));
 
 export const allImports = () => importsTx('readonly', async (s, set) => set(await wrap(s.getAll())));
 export const addImport = (rec) => importsTx('readwrite', async (s, set) => set(await wrap(s.add(rec))));
@@ -51,13 +51,3 @@ export const replaceImports = (list) => importsTx('readwrite', (s) => {
   for (const rec of list) s.add(rec);
 });
 
-// ---- equipaggi da NetLine (record per tratta, chiave legKey) ----
-export const allCrewLegs = () => crewTx('readonly', async (s, set) => set(await wrap(s.getAll())));
-export const putCrewLegs = (list) => crewTx('readwrite', (s) => {
-  for (const rec of list) s.put(rec);
-});
-export const clearCrewLegs = () => crewTx('readwrite', (s) => wrap(s.clear()));
-export const replaceCrewLegs = (list) => crewTx('readwrite', (s) => {
-  s.clear();
-  for (const rec of list) s.put(rec);
-});

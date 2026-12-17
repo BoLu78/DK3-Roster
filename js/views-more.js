@@ -4,9 +4,7 @@ import { state, actions, saveSettings, monthKeys, homeTravelMin } from './state.
 import { checkTotals } from '../src/parser.js';
 import { buildIcs } from '../src/ics.js';
 import { buildFamilyIcs } from '../src/family.js';
-import { deleteImport, clearImports, replaceImports, putImport, allImports, allCrewLegs, putCrewLegs, clearCrewLegs, replaceCrewLegs } from './db.js';
-import { validateCrewImport, mergeCrewRecords, matchImportedCrew } from '../src/crew.js';
-import { bookmarkletCode } from '../tools/netline-crew-bookmarklet.js';
+import { deleteImport, clearImports, replaceImports, putImport, allImports } from './db.js';
 import { VERSION } from './version.js';
 import { refreshWeather, clearWeather } from './weather-ui.js';
 import { markAllSeen } from './seen.js';
@@ -164,7 +162,7 @@ export function renderMore(view) {
         h('li', {}, tr('Fai ogni tanto un backup da qui sotto e conservalo dove tieni i documenti importanti.', 'Make a backup below from time to time and keep it with your important documents.')))),
     h('details', { class: 'howto' }, h('summary', {}, tr(`Novità versione ${VERSION}`, `What’s new in ${VERSION}`)),
       h('ul', {},
-        h('li', {}, tr('Equipaggi da NetLine: segnalibro in Altro per scaricare gli equipaggi del mese e importarli nei voli, solo su questo telefono.', 'Crew from NetLine: a bookmark in More to download the month’s crews and import them into your flights, on this phone only.')),
+        h('li', {}, tr('Rimossa la funzione equipaggi da NetLine: app tornata come prima, con sigle del PDF e nomi scritti a mano.', 'NetLine crew feature removed: the app is back to PDF codes and hand-written names.')),
         h('li', {}, tr('Trasferimenti in una sola card: terra e DH insieme, con i mezzi e l’attesa in piccolo; toccala per i dettagli di ogni tratta.', 'Positioning in a single card: ground and DH together, with each leg and the wait in small print; tap it for full leg details.')),
         h('li', {}, tr('Card hotel e nomi aeroporto più puliti: niente nomi spezzati o troncati a metà.', 'Tidier hotel cards and airport names: no split or half-truncated names.')),
         h('li', {}, tr('Aggiornamento dell’app corretto: se resta una versione vecchia, chiudi del tutto l’app e riaprila, poi Altro → Aggiorna l’app.', 'App updating fixed: if an old version sticks, fully close and reopen the app, then More → Update the app.')),
@@ -318,62 +316,14 @@ export function renderMore(view) {
     fleetBoxes.length ? [h('div', { class: 'muted', style: 'font-size:13px;margin:10px 0 2px' }, tr('Flotte contate negli avvisi (quelle generali, come visita medica e CRM, contano sempre). Di default: le flotte che hai nei turni; per i mix fleet, tutte e due.', 'Fleets counted in alerts (general ones, like medical and CRM, always count). Default: the fleets in your roster; for mixed fleet, both.')), ...fleetBoxes] : null));
 
 
-  // equipaggi da NetLine: segnalibro + import file JSON locale (niente password, niente server)
-  {
-    const code = bookmarkletCode();
-    const matched = state.crewLegs.length ? matchImportedCrew([...state.data.days.values()], state.crewLegs) : null;
-    const fileIn = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
-    fileIn.addEventListener('change', async () => {
-      const f = fileIn.files?.[0];
-      fileIn.value = '';
-      if (!f) return;
-      try {
-        const check = validateCrewImport(JSON.parse(await f.text()));
-        if (!check.ok) { alert(check.errors.join('\n') || tr('File equipaggi non valido.', 'Invalid crew file.')); return; }
-        const merged = mergeCrewRecords(state.crewLegs, check.legs);
-        await putCrewLegs(merged.list);
-        await actions.refresh();
-        const m = matchImportedCrew([...state.data.days.values()], state.crewLegs);
-        const lines = [
-          tr(`Equipaggi importati: ${check.legs.length} tratte (${merged.added} nuove, ${merged.updated} aggiornate).`, `Crew imported: ${check.legs.length} legs (${merged.added} new, ${merged.updated} updated).`),
-          tr(`Agganciate ai tuoi voli: ${m.matched.length}. Non trovate nei turni importati: ${m.unmatched.length} (importa prima il PDF del mese, o riesporta dopo un cambio roster).`, `Matched to your flights: ${m.matched.length}. Not found in the imported roster: ${m.unmatched.length} (import the month’s PDF first, or export again after a roster change).`),
-        ];
-        if (check.errors.length) lines.push(tr('Avvisi:', 'Warnings:'), ...check.errors.slice(0, 8));
-        alert(lines.join('\n'));
-      } catch (e) {
-        alert(tr(`Import equipaggi non riuscito: ${e?.message ?? e}`, `Crew import failed: ${e?.message ?? e}`));
-      }
-    });
-    parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Equipaggi da NetLine', 'Crew from NetLine')),
-      h('p', { class: 'muted', style: 'font-size:13.5px;margin-top:4px' }, tr('Il PDF riporta solo le sigle. Con un segnalibro nella pagina NetLine già aperta con il tuo login scarichi un file con gli equipaggi del mese, poi lo importi qui: i nomi compaiono nei voli. Niente password da dare all’app, niente server: il file resta sul tuo telefono. Non è automatico: sono due tocchi, uno in NetLine e uno qui, ogni volta che vuoi aggiornare.', 'The PDF only lists codes. With a bookmark on the NetLine page already open with your login you download a file with the month’s crews, then import it here: names appear in your flights. No password given to the app, no server: the file stays on your phone. It is not automatic: two taps, one in NetLine and one here, whenever you want to refresh.')),
-      h('details', { class: 'howto' }, h('summary', {}, tr('1. Crea il segnalibro (una volta sola)', '1. Create the bookmark (once only)')),
-        h('p', {}, h('b', {}, 'iPhone/iPad (Safari): '), tr('tocca “Copia il codice del segnalibro” qui sotto. Poi in Safari aggiungi un preferito qualsiasi (Condividi → Aggiungi a Preferiti), aprilo in modifica, cancella l’indirizzo e incolla il codice copiato; chiamalo “Equipaggi DK3”.', 'tap “Copy the bookmark code” below. Then in Safari add any bookmark (Share → Add Bookmark), edit it, delete its address and paste the copied code; name it “DK3 Crew”.')),
-        h('p', {}, h('b', {}, tr('Computer: ', 'Computer: ')), tr('trascina il pulsante “Equipaggi DK3” qui sotto nella barra dei preferiti, oppure copia il codice e incollalo come indirizzo di un nuovo preferito.', 'drag the “DK3 Crew” button below to the bookmarks bar, or copy the code and paste it as the address of a new bookmark.'))),
-      h('button', { class: 'btn secondary', onclick: async () => {
-        try { await navigator.clipboard.writeText(code); actions.toast(tr('Codice segnalibro copiato', 'Bookmark code copied')); }
-        catch { prompt(tr('Copia il codice del segnalibro:', 'Copy the bookmark code:'), code); }
-      } }, tr('Copia il codice del segnalibro', 'Copy the bookmark code')),
-      h('a', { class: 'btn secondary', href: code, onclick: (e) => { e.preventDefault(); actions.toast(tr('Su computer trascinalo nei preferiti; su iPhone usa “Copia il codice”', 'On a computer drag it to your bookmarks; on iPhone use “Copy the code”')); } }, tr('Equipaggi DK3 (trascina nei preferiti)', 'DK3 Crew (drag to bookmarks)')),
-      h('details', { class: 'howto' }, h('summary', {}, tr('2. Scarica e importa gli equipaggi', '2. Download and import the crews')),
-        h('ol', {},
-          h('li', {}, tr('Apri NetLine/Crew nel browser, fai login e vai sul duty plan del mese.', 'Open NetLine/Crew in the browser, log in and go to the month’s duty plan.')),
-          h('li', {}, tr('Tocca il preferito “Equipaggi DK3”, conferma il mese e aspetta che finisca: scarica il file dk3-equipaggi-AAAA-MM.json (su iPhone: salvalo in File).', 'Tap the “DK3 Crew” bookmark, confirm the month and wait for it to finish: it downloads dk3-equipaggi-YYYY-MM.json (on iPhone: save it to Files).')),
-          h('li', {}, tr('Torna qui e tocca “Importa file equipaggi”. I nomi compaiono nella lista e nel dettaglio dei voli.', 'Come back here and tap “Import crew file”. Names appear in the list and in flight details.')))),
-      h('button', { class: 'btn', onclick: () => fileIn.click() }, tr('Importa file equipaggi', 'Import crew file')),
-      fileIn,
-      state.crewLegs.length ? h('div', { class: 'crew-import-status muted' }, tr(`Equipaggi salvati su questo telefono: ${state.crewLegs.length} tratte, ${matched.matched.length} agganciate ai voli, ${matched.unmatched.length} non trovate nei turni.`, `Crews saved on this phone: ${state.crewLegs.length} legs, ${matched.matched.length} matched to flights, ${matched.unmatched.length} not found in the roster.`)) : null,
-      state.crewLegs.length ? h('button', { class: 'btn danger', onclick: async () => { if (confirm(tr('Cancellare gli equipaggi importati da NetLine? I nomi scritti a mano restano.', 'Delete the crews imported from NetLine? Hand-written names stay.'))) { await clearCrewLegs(); await actions.refresh(); actions.toast(tr('Equipaggi importati cancellati', 'Imported crews deleted')); } } }, tr('Cancella equipaggi importati', 'Delete imported crews')) : null,
-      h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Privacy: il file contiene nomi e sigle dei colleghi. Tienilo solo per te, non condividerlo e non caricarlo da nessuna parte. Prima di dare il segnalibro ai colleghi, verifica la policy aziendale su automazione e dati dei colleghi. Gli equipaggi non finiscono mai nel calendario famiglia; nel backup ci sono solo se lo salvi tu.', 'Privacy: the file contains colleagues’ names and codes. Keep it to yourself, do not share or upload it anywhere. Before giving the bookmark to colleagues, check company policy on automation and colleague data. Crews never go into the family calendar; they are in the backup only if you save one.'))));
-  }
-
   // backup
   parts.push(h('div', { class: 'card' }, h('h2', {}, 'Backup'),
     h('button', { class: 'btn secondary', disabled: !imports.length, onclick: async () => {
       const list = await allImports();
-      download(`DK3-Roster-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(makeBackup(list, state.settings, new Date().toISOString(), await allCrewLegs())), 'application/json');
+      download(`DK3-Roster-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(makeBackup(list, state.settings, new Date().toISOString())), 'application/json');
     } }, tr('Salva backup dei dati', 'Save data backup')),
     h('button', { class: 'btn secondary', onclick: () => document.getElementById('restore').click() }, tr('Ripristina da backup', 'Restore from backup')),
-    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Salva un file con turni, impostazioni, nomi equipaggio locali ed equipaggi importati da NetLine, utile se cambi telefono. È in chiaro: chi lo apre vede i tuoi turni. iPhone: “Salva in File” (anche iCloud Drive). Android: finisce in Download (puoi spostarlo su Google Drive). Per ripristinare, scegli quel file. Contiene i tuoi turni: tienilo per te.', 'Saves a file with rosters, settings, local crew names and crews imported from NetLine, handy if you change phone. It is unencrypted: anyone opening it sees your roster. iPhone: “Save to Files” (iCloud Drive too). Android: it goes to Downloads (you can move it to Google Drive). To restore, pick that file. It contains your roster: keep it to yourself.'))));
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Salva un file con turni, impostazioni, nomi equipaggio locali, utile se cambi telefono. È in chiaro: chi lo apre vede i tuoi turni. iPhone: “Salva in File” (anche iCloud Drive). Android: finisce in Download (puoi spostarlo su Google Drive). Per ripristinare, scegli quel file. Contiene i tuoi turni: tienilo per te.', 'Saves a file with rosters, settings, local crew names, handy if you change phone. It is unencrypted: anyone opening it sees your roster. iPhone: “Save to Files” (iCloud Drive too). Android: it goes to Downloads (you can move it to Google Drive). To restore, pick that file. It contains your roster: keep it to yourself.'))));
 
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Informazioni', 'About')),
     h('div', { class: 'cmp' }, h('span', {}, tr('Versione', 'Version')), h('b', {}, VERSION)),
@@ -390,7 +340,7 @@ export function renderMore(view) {
       }
     } }, tr('Aggiorna l’app', 'Update the app')),
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:6px' }, tr('Scarica l’ultima versione. Turni e impostazioni restano. Serve internet.', 'Downloads the latest version. Roster and settings are kept. Internet is needed.')),
-    imports.length ? h('button', { class: 'btn danger', style: 'margin-top:10px', onclick: async () => { if (confirm(tr('Cancellare TUTTI i turni salvati su questo dispositivo?', 'Delete ALL rosters saved on this device?'))) { await clearImports(); await clearCrewLegs(); await actions.refresh(); actions.toast(tr('Dati cancellati', 'Data deleted')); } } }, tr('Cancella tutti i dati', 'Delete all data')) : null));
+    imports.length ? h('button', { class: 'btn danger', style: 'margin-top:10px', onclick: async () => { if (confirm(tr('Cancellare TUTTI i turni salvati su questo dispositivo?', 'Delete ALL rosters saved on this device?'))) { await clearImports(); await actions.refresh(); actions.toast(tr('Dati cancellati', 'Data deleted')); } } }, tr('Cancella tutti i dati', 'Delete all data')) : null));
   view.replaceChildren(...parts);
 }
 
@@ -401,7 +351,7 @@ export async function restoreBackup(file) {
   if (!check.ok) throw new Error(tr('Backup non valido o danneggiato: non ho toccato i dati attuali.', 'Invalid or damaged backup: current data was not touched.'));
   if (!confirm(tr(`Ripristinare il backup (${data.imports.length} import)? I dati attuali verranno sostituiti.`, `Restore the backup (${data.imports.length} imports)? Current data will be replaced.`))) return false;
   await replaceImports(data.imports.map(({ id, ...rest }) => rest));
-  if (Array.isArray(data.crewLegs)) await replaceCrewLegs(data.crewLegs);
+  // Backup 1.22.0: data.crewLegs viene ignorato (funzione rimossa).
   if (data.settings && typeof data.settings === 'object') {
     state.settings = { ...state.settings, ...data.settings };
     saveSettings();

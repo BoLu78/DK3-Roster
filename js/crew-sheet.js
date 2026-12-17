@@ -1,17 +1,11 @@
-// Equipaggio del giorno. Tre fonti, in ordine di precedenza per i nomi:
-// 1) equipaggi importati da NetLine (nomi veri, per tratta, solo su questo telefono);
-// 2) nomi scritti a mano dall'utente (impostazioni locali, mai persi);
-// 3) sigle del PDF NetLine (il PDF non riporta nomi).
+// Equipaggio del giorno: sigle del PDF NetLine (il PDF non riporta nomi)
+// e nomi scritti a mano dall'utente (impostazioni locali, mai persi).
 import { h } from './util.js';
 import { state, saveSettings } from './state.js';
 import { tr } from '../src/i18n.js';
-import { sortCrew, crewDisplayName, rankOf } from '../src/crew.js';
 
 const people = (c) => [...(c?.cockpit ?? []), ...(c?.cabin ?? []), ...(c?.other ?? [])];
 const codesOf = (c) => people(c).map((x) => x.code).join(',');
-
-// record equipaggio importato agganciato a una tratta del giorno (o null)
-export const importedCrewFor = (day, legIndex) => state.crewByLeg?.get(`${day.date}|${legIndex}`) ?? null;
 
 // tratte del giorno con il loro equipaggio PDF; tratte consecutive con le stesse persone vanno insieme.
 export function crewGroups(day) {
@@ -38,36 +32,12 @@ export function crewGroups(day) {
   return out;
 }
 
-// persone in servizio nel giorno: equipaggio importato se presente, altrimenti sigle PDF
+// persone in servizio nel giorno, dalle sigle del PDF
 export function crewCount(day) {
-  const imported = new Set();
-  (day.legs ?? []).forEach((l, i) => importedCrewFor(day, i)?.crew.forEach((m) => imported.add(m.crewId ?? m.name)));
-  if (imported.size) return imported.size;
   return new Set(crewGroups(day).flatMap((g) => people(g.crew).map((x) => x.code))).size;
 }
 
 export const hasCrew = (day) => crewCount(day) > 0;
-
-// riga persona importata: ruolo, nome (precedenza import > manuale), codice/base/qualifiche in piccolo
-function importedRow(m, me, names) {
-  const { name, isMe } = crewDisplayName(m, names, me);
-  const rank = rankOf(m);
-  const meta = [m.crewId, m.homeBase, ...(m.qualifications ?? [])].filter(Boolean).join(' · ');
-  return h('div', { class: `cr-row${isMe ? ' me' : ''}` },
-    h('span', { class: 'cr-rank' }, `${m.deadhead ? 'DH ' : ''}${rank ?? ''}`.trim() || '—'),
-    h('span', { class: 'cr-name' }, name, isMe ? h('span', { class: 'cr-tag', style: 'margin-left:6px' }, tr('Tu', 'You')) : null),
-    meta ? h('span', { class: 'cr-meta' }, meta) : null);
-}
-
-// elenco equipaggio importato di una tratta (dettaglio giorno)
-export function importedCrewList(record) {
-  if (!record?.crew?.length) return null;
-  const me = state.data.pilot?.code ?? null;
-  const names = state.settings.crewNames ?? {};
-  return h('div', { class: 'leg-crew' },
-    h('div', { class: 'leg-crew-title' }, `👥 ${tr('Equipaggio (NetLine)', 'Crew (NetLine)')}`),
-    sortCrew(record.crew).map((m) => importedRow(m, me, names)));
-}
 
 export function showCrew(day) {
   document.querySelector('.hs-back')?.remove();
@@ -75,14 +45,7 @@ export function showCrew(day) {
   const me = state.data.pilot?.code ?? null;
   const names = () => state.settings.crewNames ?? {};
 
-  // gruppi da equipaggio importato: una sezione per tratta agganciata
-  const importedGroups = (day.legs ?? []).map((l, i) => ({ leg: l, record: importedCrewFor(day, i) })).filter((x) => x.record?.crew?.length);
-  const importedByCode = new Map();
-  for (const { record } of importedGroups) for (const m of record.crew) if (m.crewId) importedByCode.set(m.crewId, m);
-
   const person = (p) => {
-    const imp = importedByCode.get(p.code);
-    if (imp) return importedRow({ ...imp, tag: p.tag }, me, names());
     const nameEl = h('span', { class: 'cr-name' }, p.code === me ? tr('Tu', 'You') : names()[p.code] ?? '');
     const edit = () => {
       const inp = h('input', { class: 'cr-input', value: names()[p.code] ?? '', placeholder: tr('Nome (facoltativo)', 'Name (optional)'), maxlength: 40 });
@@ -108,10 +71,6 @@ export function showCrew(day) {
   const section = (title, list) => (list?.length ? [h('div', { class: 'cr-sec muted' }, `${title} (${list.length})`), list.map(person)] : null);
   const groups = crewGroups(day);
 
-  // se ci sono tratte importate senza equipaggio PDF (es. DH), si mostrano a parte
-  const pdfLegIndexes = new Set(groups.flatMap((g) => g.legIndexes));
-  const extraImported = importedGroups.filter(({ leg }) => !pdfLegIndexes.has(day.legs.indexOf(leg)));
-
   const sheet = h('div', { class: 'hs', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Equipaggio', 'Crew') },
     h('div', { class: 'hs-grip' }),
     h('h2', { class: 'hs-name' }, `👥 ${tr('Equipaggio', 'Crew')}`),
@@ -119,13 +78,8 @@ export function showCrew(day) {
       h('div', { class: 'cr-legs' }, g.legs.join(' · ')),
       section('Cockpit', g.crew.cockpit), section(tr('Cabina', 'Cabin'), g.crew.cabin), section(tr('Altri', 'Others'), g.crew.other)))
       : null,
-    extraImported.map(({ leg, record }) => h('div', { class: 'cr-group' },
-      h('div', { class: 'cr-legs' }, `${record.flight ?? leg.code ?? ''} ${record.dep ?? leg.dep ?? ''}-${record.arr ?? leg.arr ?? ''}`),
-      sortCrew(record.crew).map((m) => importedRow(m, me, names())))),
-    !groups.length && !extraImported.length ? h('p', { class: 'muted' }, tr('Nessun equipaggio per questo giorno. Il PDF riporta solo le sigle; con Altro → Equipaggi da NetLine puoi importare i nomi veri.', 'No crew for this day. The PDF only lists codes; with More → Crew from NetLine you can import the real names.')) : null,
-    h('p', { class: 'muted hs-note' }, importedGroups.length
-      ? tr('Nomi importati da NetLine, salvati solo su questo telefono. Se manca un nome vale quello scritto a mano con ✎, che non viene mai cancellato dagli import.', 'Names imported from NetLine, saved on this phone only. If a name is missing, the one written by hand with ✎ applies and is never deleted by imports.')
-      : tr('Il PDF riporta solo le sigle. Con ✎ puoi scrivere il nome, oppure importare i nomi veri da Altro → Equipaggi da NetLine. Tutto resta solo su questo telefono.', 'The PDF only lists crew codes. Tap ✎ to write a name, or import the real names from More → Crew from NetLine. Everything stays on this phone only.')),
+    !groups.length ? h('p', { class: 'muted' }, tr('Nessun equipaggio per questo giorno.', 'No crew for this day.')) : null,
+    h('p', { class: 'muted hs-note' }, tr('Il PDF riporta solo le sigle. Con ✎ puoi scrivere il nome: resta solo su questo telefono.', 'The PDF only lists crew codes. Tap ✎ to write a name: it stays on this phone only.')),
     h('button', { class: 'btn secondary', onclick: close }, tr('Chiudi', 'Close')));
   const back = h('div', { class: 'hs-back', onclick: (e) => e.target === back && close() }, sheet);
   document.body.append(back);

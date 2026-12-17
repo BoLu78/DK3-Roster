@@ -20,14 +20,10 @@ export function validateBackup(data) {
     });
   }
   if (data.version === 2 && data.settings != null && !isObj(data.settings)) errors.push('settings-shape');
-  // equipaggi NetLine importati (facoltativi nei backup v2): record per tratta
-  if (data.crewLegs != null) {
-    if (!Array.isArray(data.crewLegs)) errors.push('crew-shape');
-    else if (data.crewLegs.some((r) => !isObj(r) || typeof r.key !== 'string' || !Array.isArray(r.crew))) errors.push('crew-record-shape');
-  }
+  // Backup 1.22.0: un eventuale campo crewLegs viene ignorato (funzione rimossa).
   return { ok: errors.length === 0, errors };
 }
 
-export function makeBackup(imports, settings, exportedAt = new Date().toISOString(), crewLegs = []) {
-  return { app: 'dk3-roster', version: 2, exportedAt, imports, settings: settings ?? {}, crewLegs: crewLegs ?? [] };
+export function makeBackup(imports, settings, exportedAt = new Date().toISOString()) {
+  return { app: 'dk3-roster', version: 2, exportedAt, imports, settings: settings ?? {} };
 }
