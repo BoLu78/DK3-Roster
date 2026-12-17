@@ -96,10 +96,3 @@ export function contractualRest(daysInMonth, absenceDays = 0) {
   return { free, absorbed, due, min: LIMITS.freeDaysMonthMin, short: Math.max(0, due - free), belowMin: free < LIMITS.freeDaysMonthMin };
 }
 
-// Ferie CQPN art. 8: 34 giorni/anno, 36 dal decimo anno di anzianità
-// aziendale dichiarata dall'utente. Saldo dai giorni ferie importati.
-export function vacationBalance(days, year, seniorityYears = null) {
-  const used = days.filter((d) => d.date.startsWith(String(year)) && d.kind === 'vacation').length;
-  const entitlement = seniorityYears != null && seniorityYears >= 10 ? 36 : 34;
-  return { used, entitlement, remaining: entitlement - used, seniorityKnown: seniorityYears != null };
-}

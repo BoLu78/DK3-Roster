@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeImports, importGuard, importDiagnostic } from '../src/merge.js';
 import { standbyReductionMin, standbyDutyFactor, delayedReportingBasic, postRotationLocalNights, acclimatisationState, analyze } from '../src/ftl.js';
-import { annualSummary, contractualRest, vacationBalance } from '../src/stats.js';
+import { annualSummary, contractualRest } from '../src/stats.js';
 import { contractMonth, dhSplit, isInjuryDay } from '../src/contract.js';
 import { recurrentForRole } from '../src/recurrent.js';
 
@@ -57,8 +57,6 @@ test('limiti annuali e riposi contrattuali con dati parziali dichiarati', () => 
   assert.equal(a.ft, 600);
   assert.equal(a.complete, false);
   assert.equal(contractualRest(days, 6).due, 8); // 10 - 2 assorbiti
-  assert.equal(vacationBalance(days, 2026, 10).entitlement, 36);
-  assert.equal(vacationBalance(days, 2026, 3).remaining, 33);
 });
 
 test('DH reinforced distinti a tariffa piena; infortunio non riduce la soglia', () => {

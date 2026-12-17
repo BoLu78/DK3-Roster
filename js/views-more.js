@@ -138,7 +138,7 @@ export function renderMore(view) {
     h('label', { class: 'field' }, h('span', {}, 'App in inglese / English'), en),
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Menu, pulsanti, note FTL ed export del calendario in inglese. I testi del PDF (hotel, note) restano come sono.', 'Menus, buttons, FTL notes and calendar export in English. Text from the PDF (hotels, remarks) stays as it is.'))));
 
-  // ruolo, stand-by predefinito, anzianità ferie
+  // ruolo e stand-by predefinito
   const roleSel = h('select', { 'aria-label': tr('Ruolo', 'Role') },
     h('option', { value: '', selected: !s.role }, tr('Non scelto', 'Not chosen')),
     h('option', { value: 'pilot', selected: s.role === 'pilot' }, tr('Pilota', 'Pilot')),
@@ -148,12 +148,9 @@ export function renderMore(view) {
     h('option', { value: 'other', selected: s.standbyDefault !== 'airport' }, tr('Non aeroportuale (25%, max 16 h)', 'Other (25%, max 16 h)')),
     h('option', { value: 'airport', selected: s.standbyDefault === 'airport' }, tr('Aeroportuale (100%, max 10 h)', 'Airport (100%, max 10 h)')));
   sbySel.addEventListener('change', () => { s.standbyDefault = sbySel.value; saveSettings(); actions.ftlChanged(); });
-  const seniority = h('input', { type: 'number', min: 0, max: 50, value: s.seniorityYears ?? '', inputmode: 'numeric', 'aria-label': tr('Anni di anzianità aziendale', 'Years of company seniority') });
-  seniority.addEventListener('change', () => { s.seniorityYears = seniority.value === '' ? null : Math.max(0, Math.min(50, Number(seniority.value) || 0)); saveSettings(); actions.refresh(); });
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Ruolo e regole', 'Role and rules')),
     h('label', { class: 'field' }, h('span', {}, tr('Ruolo', 'Role')), roleSel),
     h('label', { class: 'field' }, h('span', {}, tr('Stand-by senza tipo chiaro', 'Standby with unclear type')), sbySel),
-    h('label', { class: 'field' }, h('span', {}, tr('Anzianità (anni, ferie)', 'Seniority (years, leave)')), seniority),
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Percentuali e massimi sono il conteggio duty dello stand-by. Se il PDF distingue lo stand-by aeroportuale, l’app usa quel tipo; altrimenti vale questa scelta. Per gli assistenti la soglia è 50 ore come per i piloti, ma i dettagli del contratto cabina restano da confermare.', 'Percentages and maxima are how standby counts as duty. If the PDF marks airport standby, the app uses that type; otherwise this choice applies. Cabin crew also have the 50-hour threshold, but cabin contract details still need confirmation.'))));
 
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Guida rapida e novità', 'Quick guide and what’s new')),
@@ -165,10 +162,10 @@ export function renderMore(view) {
         h('li', {}, tr('Fai ogni tanto un backup da qui sotto e conservalo dove tieni i documenti importanti.', 'Make a backup below from time to time and keep it with your important documents.')))),
     h('details', { class: 'howto' }, h('summary', {}, tr(`Novità versione ${VERSION}`, `What’s new in ${VERSION}`)),
       h('ul', {},
-        h('li', {}, tr('Corretta l’impaginazione delle impostazioni su iPhone: etichette e menu non sbordano più.', 'Fixed settings layout on iPhone: labels and menus no longer overflow.')),
+        h('li', {}, tr('Statistiche riordinate: limiti annuali in righe chiare, senza conteggio ferie.', 'Tidier statistics: annual limits in clear rows, leave balance removed.')),
         h('li', {}, tr('Avvisi se importi un PDF di un’altra persona o più vecchio di quello presente.', 'Warnings if you import someone else’s PDF or an older one.')),
         h('li', {}, tr('Stand-by aeroportuale e non aeroportuale con regole diverse; riduzioni FDP e tetto 16 h.', 'Airport and other standby with different rules; FDP reductions and the 16 h cap.')),
-        h('li', {}, tr('Ruolo pilota/assistente, limiti annuali, riposi contrattuali e saldo ferie.', 'Pilot/cabin role, annual limits, contractual days off and leave balance.')),
+        h('li', {}, tr('Ruolo pilota/assistente, limiti annuali e riposi contrattuali.', 'Pilot/cabin role, annual limits and contractual days off.')),
         h('li', {}, tr('Backup completo con impostazioni e nomi equipaggio locali, verificato prima del ripristino.', 'Full backup with settings and local crew names, checked before restoring.'))))));
 
   // stile dell'elenco turni

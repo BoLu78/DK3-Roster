@@ -223,3 +223,11 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
 - Righe `label.field` con wrap: etichetta e select/input non si schiacciano e
   non sbordano a 375-430 px (select nativo iOS dimensionato sul testo lungo);
   opzioni stand-by e export accorciate, dettaglio nella nota.
+
+### Statistiche riordinate, via il saldo ferie (v1.21.2)
+
+- Limiti annuali in righe allineate con barra (FT anno/12 mesi, duty anno,
+  giorni liberi anno); "dati parziali" una sola volta come nota sotto il blocco.
+- Rimosso il conteggio/saldo ferie annuale e l'impostazione anzianità in Altro
+  (richiesta utente: "può fare casino"). Restano la riduzione soglia 50 ore per
+  giorni di ferie/malattia nel mese e l'assorbimento riposi dalle assenze.

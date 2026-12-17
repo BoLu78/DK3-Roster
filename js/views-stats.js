@@ -1,7 +1,7 @@
 // Statistiche FT / DT e confronto con i totali stampati nel PDF.
 import { h, fmtMonth, mmToHm, todayIso, fmtDayShort, daysInMonth } from './util.js';
 import { state, saveSettings, monthDays, monthKeys } from './state.js';
-import { monthSummary, rolling, LIMITS, annualSummary, contractualRest, vacationBalance } from '../src/stats.js';
+import { monthSummary, rolling, LIMITS, annualSummary, contractualRest } from '../src/stats.js';
 import { isSickDay, isInjuryDay, isVacationDay } from '../src/contract.js';
 import { checkTotals } from '../src/parser.js';
 import { fmtHM as hmm } from '../src/ftl.js';
@@ -15,7 +15,15 @@ function meter(value, limit) {
 }
 
 function limitRow(label, value, limit) {
-  return h('div', { style: 'margin:10px 0' }, h('div', { class: 'row spread' }, h('span', {}, label), h('span', {}, h('b', {}, mmToHm(value)), h('span', { class: 'muted' }, ` / ${mmToHm(limit)}`))), meter(value, limit));
+  return h('div', { class: 'limit-row' }, h('div', { class: 'row spread' }, h('span', { class: 'limit-label' }, label), h('span', { class: 'limit-value' }, h('b', { class: value > limit ? 'bad' : '' }, mmToHm(value)), h('span', { class: 'muted' }, ` / ${mmToHm(limit)}`))), meter(value, limit));
+}
+
+// Riga conteggio (es. giorni liberi nell'anno): come limitRow ma con numeri
+// interi e barra verde, perché avvicinarsi al totale è un bene, non un rischio.
+function countRow(label, value, total) {
+  const pct = Math.min(100, (value / total) * 100);
+  return h('div', { class: 'limit-row' }, h('div', { class: 'row spread' }, h('span', { class: 'limit-label' }, label), h('span', { class: 'limit-value' }, h('b', { class: value >= total ? 'ok' : '' }, String(value)), h('span', { class: 'muted' }, ` / ${total}`))),
+    h('div', { class: 'meter' }, h('i', { class: 'good', style: `width:${pct}%` })));
 }
 
 // Grafico della soglia: ore accumulate giorno per giorno (blu sotto la soglia, verde sopra),
@@ -133,7 +141,7 @@ export function renderStats(view) {
     const free = ftl.freeByMonth[key];
     const peak = (k, label) => {
       const c = ftl.cumulative[k];
-      return h('div', { style: 'margin:8px 0' }, h('div', { class: 'row spread' }, h('span', {}, label), h('span', {}, h('b', {}, hmm(c.min)), h('span', { class: 'muted' }, ` / ${hmm(c.limit)}`))), meter(c.min, c.limit));
+      return h('div', { class: 'limit-row' }, h('div', { class: 'row spread' }, h('span', { class: 'limit-label' }, label), h('span', { class: 'limit-value' }, h('b', { class: c.min > c.limit ? 'bad' : '' }, hmm(c.min)), h('span', { class: 'muted' }, ` / ${hmm(c.limit)}`))), meter(c.min, c.limit));
     };
     parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Controllo FTL (OMA-A cap. 7)', 'FTL check (OM-A ch. 7)')),
       ftlSummary(mine, view),
@@ -141,16 +149,24 @@ export function renderStats(view) {
       (() => {
         const absences = days.filter((d) => isVacationDay(d) || isSickDay(d) || isInjuryDay(d)).length;
         const rest = contractualRest(days, absences);
-        const annual = annualSummary([...state.data.days.values()], Number(key.slice(0, 4)));
-        const vac = vacationBalance([...state.data.days.values()], Number(key.slice(0, 4)), state.settings.seniorityYears ?? null);
+        const year = Number(key.slice(0, 4));
+        const annual = annualSummary([...state.data.days.values()], year);
+        const dutyYear = ftl.cumulative.annual?.[year]?.dutyMin;
         return [
-          h('div', { class: 'cmp' }, h('span', {}, tr(`Riposi contrattuali: spettanti ${rest.due} (10 meno ${rest.absorbed} assorbiti), minimo 7`, `Contractual days off: ${rest.due} due (10 minus ${rest.absorbed} absorbed), minimum 7`)), h('b', { class: rest.belowMin ? 'bad' : rest.short ? '' : 'ok' }, `${rest.free}`)),
-          h('div', { class: 'cmp' }, h('span', {}, tr(`Anno ${annual.year}: FT ${mmToHm(annual.ft)} / 900 h · FT 12 mesi ${mmToHm(annual.ft12m)} / 1000 h · giorni liberi ${annual.freeDays} / 96${annual.complete ? '' : ' (dati parziali)'}`, `Year ${annual.year}: FT ${mmToHm(annual.ft)} / 900 h · FT 12 months ${mmToHm(annual.ft12m)} / 1000 h · days off ${annual.freeDays} / 96${annual.complete ? '' : ' (partial data)'}`)), h('b', { class: annual.ft > LIMITS.ftYear || annual.ft12m > LIMITS.ft12m ? 'bad' : '' }, annual.complete ? '✓' : tr('parziale', 'partial'))),
-          h('div', { class: 'cmp' }, h('span', {}, tr(`Ferie ${annual.year}: usate ${vac.used} su ${vac.entitlement}, restano ${vac.remaining}${vac.seniorityKnown ? '' : ' (anzianità non dichiarata: 34 gg)'}`, `Leave ${annual.year}: ${vac.used} used of ${vac.entitlement}, ${vac.remaining} left${vac.seniorityKnown ? '' : ' (seniority not set: 34 days)'}`)), h('b', {}, String(vac.remaining))),
+          h('div', { class: 'cmp' },
+            h('span', {}, tr(`Riposi contrattuali (spettanti ${rest.due}, minimo 7)`, `Contractual days off (${rest.due} due, minimum 7)`),
+              rest.absorbed ? h('small', { class: 'muted', style: 'display:block;font-size:12px' }, tr(`10 meno ${rest.absorbed} assorbiti dalle assenze`, `10 minus ${rest.absorbed} absorbed by absences`)) : null),
+            h('b', { class: rest.belowMin ? 'bad' : rest.short ? '' : 'ok' }, `${rest.free}`)),
+          h('div', { class: 'stats-subhead' }, tr(`Limiti annuali ${annual.year}`, `Annual limits ${annual.year}`)),
+          limitRow(tr('FT nell’anno', 'FT this year'), annual.ft, LIMITS.ftYear),
+          limitRow(tr('FT in 12 mesi', 'FT in 12 months'), annual.ft12m, LIMITS.ft12m),
+          dutyYear != null ? limitRow(tr('Duty nell’anno', 'Duty this year'), dutyYear, LIMITS.dutyYear) : null,
+          countRow(tr('Giorni liberi nell’anno', 'Days off this year'), annual.freeDays, LIMITS.freeDaysYear),
+          annual.complete ? null : h('p', { class: 'muted', style: 'font-size:12px;margin-top:4px' }, tr('Dati parziali: mancano mesi nei PDF importati, quindi i totali annuali sono incompleti.', 'Partial data: some months are missing from the imported PDFs, so the annual totals are incomplete.')),
         ];
       })(),
       h('div', { style: 'margin-top:10px' }, peak('duty7', tr('Duty 7 giorni (picco)', 'Duty 7 days (peak)')), peak('duty14', tr('Duty 14 giorni (picco)', 'Duty 14 days (peak)')), peak('duty28', tr('Duty 28 giorni (picco)', 'Duty 28 days (peak)'))),
-      h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Il duty è dal check-in al check-out (stand-by non aeroportuale al 25%, aeroportuale al 100%, reserve esclusa). I limiti annuali valgono solo con PDF completi: se mancano mesi, sono parziali. Il controllo copre i PDF importati e non sostituisce il manuale.', 'Duty runs from check-in to check-out (other standby at 25%, airport standby at 100%, reserve excluded). Annual limits need complete PDFs: with missing months they are partial. The check covers the imported PDFs and does not replace the manual.'))));
+      h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Il duty è dal check-in al check-out (stand-by non aeroportuale al 25%, aeroportuale al 100%, reserve esclusa). Il controllo copre i PDF importati e non sostituisce il manuale.', 'Duty runs from check-in to check-out (other standby at 25%, airport standby at 100%, reserve excluded). The check covers the imported PDFs and does not replace the manual.'))));
   }
   parts.push(h('div', { class: 'card' }, h('h2', {}, `${tr('Mese', 'Month')} · ${fmtMonth(key)}`),
     h('div', { class: 'row spread' },
