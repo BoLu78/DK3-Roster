@@ -251,3 +251,13 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
 - Nomi aeroporto nelle card senza suffisso "APT" (`airportDisplayName`),
   colonne città a metà card con ellissi pulita; stessa protezione in
   dettaglio (card hotel, tratta) e scheda hotel.
+
+### Trasferimento in una sola card (v1.21.5)
+
+- Nella lista turni le tratte di solo positioning di fila (terra + DH, anche
+  più DH) si raggruppano in una card compatta (`src/transfer.js`): partenza e
+  arrivo complessivi, una riga piccola per mezzo (codice DH compreso) e
+  l'attesa tra un mezzo e l'altro. Niente più card separate e "a terra" in
+  mezzo. I voli operativi restano card singole anche nei servizi misti.
+- Tocco sulla card = dettaglio del giorno (già esistente), dove ogni tratta
+  ha la sua scheda completa e tra una tratta e l'altra si vede l'attesa.

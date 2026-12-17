@@ -203,8 +203,18 @@ function body(day) {
     return h('div', { class: 'ev home' }, h('span', { class: 'lb' }, tr('🏠 Partenza da casa', '🏠 Leave home'), h('small', { class: 'muted' }, tr(`${homeTravelMin()} min prima`, `${homeTravelMin()} min before`))),
       h('span', { class: 'tm' }, h('b', {}, t ? utcText(t) : '—'), h('div', { class: 'loc', style: 'font-size:13px' }, t?.loc ? locText(t) : '')));
   };
+  let prevLeg = null;
   for (const e of tl.events) {
-    if (e.t === 'leg') parts.push(legCard(e, day));
+    if (e.t === 'leg') {
+      // attesa tra una tratta e la successiva nello stesso aeroporto (es. tra
+      // trasferimento a terra e DH): nel dettaglio si vede quanto si aspetta e dove
+      const gap = prevLeg ? durationMin(prevLeg.arrMs, e.depMs) : null;
+      if (gap > 9 && (prevLeg.leg.arr ?? prevLeg.leg.dep) === e.leg.dep) {
+        parts.push(h('div', { class: 'db-ground muted', style: 'margin:2px 0' }, tr(`attesa a ${e.leg.dep} ${fmtDuration(gap)}`, `wait at ${e.leg.dep} ${fmtDuration(gap)}`)));
+      }
+      parts.push(legCard(e, day));
+      prevLeg = e;
+    }
     else if (e.t === 'pickup') parts.push(evRow('Pick up', day.checkIn?.airport ?? day.airport, e.ms));
     else {
       if (e.t === 'ci' && e.airport === (state.data.pilot?.base ?? 'MXP')) parts.push(homeRow(e.ms, e.airport, ref));

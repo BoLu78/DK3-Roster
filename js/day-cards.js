@@ -12,6 +12,7 @@ import { showHotel } from './hotel-sheet.js';
 import { wxChip } from './weather-ui.js';
 import { ftlChip, tailLines } from './views-list.js';
 import { transportLabel, airportDisplayName } from '../src/labels.js';
+import { groupPositioningLegs, transferWaits } from '../src/transfer.js';
 import { showCrew } from './crew-sheet.js';
 
 const dur = (min) => (min == null ? '' : `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`);
@@ -48,52 +49,51 @@ function legCard(e, date, day) {
     l.kind === 'ground' && l.note ? h('div', { class: 'muted dc-note' }, l.note) : null);
 }
 
-// Più trasferimenti a terra di fila (bus, treno, navetta, mezzo proprio) = un solo trasferimento:
-// una card da dove si parte a dove si arriva, con i singoli mezzi nei dettagli.
-const isGround = (l) => l.kind === 'transport' && !/^DH\b/.test(l.code ?? '');
-function groupLegs(legs) {
-  const out = [];
-  for (const e of legs) {
-    const g = out[out.length - 1];
-    if (g?.group && isGround(e.leg) && g.items[g.items.length - 1].leg.arr === e.leg.dep) g.items.push(e);
-    else out.push(isGround(e.leg) ? { group: true, items: [e] } : e);
-  }
-  return out.map((x) => (x.group && x.items.length === 1 ? x.items[0] : x));
-}
-
-function transferCard(g, date) {
+// Trasferimento (positioning) in UNA sola card compatta, anche con più mezzi
+// di fila (terra + DH): partenza e arrivo complessivi in grande, sotto una
+// riga piccola per mezzo con l'attesa tra uno e l'altro. Toccando la card si
+// apre il dettaglio del giorno con tutte le tratte (il tocco arriva al blocco
+// giorno, che apre la finestra dettaglio).
+function transferCard(g, date, day) {
   const first = g.items[0];
   const last = g.items[g.items.length - 1];
   const from = first.leg.dep;
   // l'ultimo tratto può essere la navetta in città (PSR-PSR): l'arrivo è comunque quello
   const to = last.leg.arr ?? last.leg.dep;
   const icons = [...new Set(g.items.map((e) => transportLabel(e.leg, state.data.airports).icon))].join(' ');
-  const rows = [];
-  g.items.forEach((e, i) => {
-    if (i > 0) {
-      const wait = durationMin(g.items[i - 1].arrMs, e.depMs);
-      if (wait > 0) rows.push(h('div', { class: 'tr-wait muted' }, tr(`attesa ${dur(wait)}`, `wait ${dur(wait)}`)));
-    }
-    const lb = transportLabel(e.leg, state.data.airports);
+  const crew = Math.max(0, ...g.items.map((e) => (e.leg.crew ? e.leg.crew.cockpit.length + e.leg.crew.cabin.length : 0)));
+  // "16:15–17:30 LT" (ora locale se nota, altrimenti UTC con z); +1 se il giorno dopo
+  const span = (e) => {
     const a = times(e.depMs, e.leg.dep, date);
     const b = e.arrMs != null ? times(e.arrMs, e.leg.arr ?? e.leg.dep, date) : null;
-    rows.push(h('div', { class: 'tr-seg' },
-      h('div', { class: 'tr-seg-head' }, h('span', {}, `${lb.icon} ${lb.name}`), h('span', { class: 'muted' }, dur(durationMin(e.depMs, e.arrMs)))),
-      h('div', { class: 'tr-seg-route' },
-        h('div', {}, h('b', {}, e.leg.dep ?? '—'), h('small', {}, cityOf(e.leg.dep)), h('small', { class: 'muted' }, a ? `${a.utc}z${a.loc ? ` · ${a.loc} LT` : ''}` : '—')),
-        h('span', { class: 'tr-arrow muted' }, '→'),
-        h('div', { class: 'right' }, h('b', {}, e.leg.arr ?? ''), h('small', {}, cityOf(e.leg.arr)), h('small', { class: 'muted' }, b ? `${b.utc}z${b.loc ? ` · ${b.loc} LT` : ''}` : '')))));
+    if (!a) return '';
+    if (a.loc && b?.loc) return `${a.loc}–${b.loc}${b.locDelta !== a.locDelta ? '+1' : ''} LT`;
+    return `${a.utc}–${b?.utc ?? '—'}${b && b.utcDelta !== a.utcDelta ? '+1' : ''}z`;
+  };
+  const waits = transferWaits(g.items);
+  const rows = [];
+  g.items.forEach((e, i) => {
+    if (waits[i] > 9) rows.push(h('div', { class: 'tr-wait muted' }, tr(`attesa a ${e.leg.dep} ${dur(waits[i])}`, `wait at ${e.leg.dep} ${dur(waits[i])}`)));
+    const lb = transportLabel(e.leg, state.data.airports);
+    const what = lb.detail ?? lb.name; // DH: "DH EJU 5066"; a terra: Trasferimento/Treno/Mezzo proprio
+    rows.push(h('div', { class: 'tr-leg' },
+      h('span', { class: 'tr-leg-what' }, `${lb.icon} ${what}`),
+      h('span', { class: 'tr-leg-route' }, `${e.leg.dep ?? '—'} → ${e.leg.arr ?? ''}`),
+      h('span', { class: 'tr-leg-time muted' }, span(e))));
+    if (e.leg.note) rows.push(h('div', { class: 'muted dc-note' }, e.leg.note));
   });
-  const stop = (ev) => ev.stopPropagation();
   return h('div', { class: 'dc-card transport group' },
-    h('div', { class: 'dc-head' }, h('b', {}, `${icons} ${tr('Trasferimento', 'Positioning')}`), h('span', { class: 'muted' }, tr(`${g.items.length} mezzi`, `${g.items.length} legs`))),
+    h('div', { class: 'dc-head' },
+      h('b', {}, `${icons} ${tr('Trasferimento', 'Positioning')}`),
+      crew ? h('button', { class: 'dc-crew muted', title: tr('Equipaggio', 'Crew'), onclick: (ev) => { ev.stopPropagation(); showCrew(day); } }, '👥 ', crew) : null,
+      h('span', { class: 'tr-more' }, tr('Dettagli ›', 'Details ›'))),
     h('div', { class: 'dc-route' },
       h('span', { class: 'dc-iata' }, from ?? '—'),
       h('div', { class: 'dc-line' }, h('span', { class: 'dc-dur' }, dur(durationMin(first.depMs, last.arrMs))), h('i', {})),
       h('span', { class: 'dc-iata right' }, to ?? '')),
     h('div', { class: 'dc-cities' }, h('small', {}, cityOf(from)), h('small', { class: 'right' }, cityOf(to))),
     h('div', { class: 'dc-times' }, timeCell(first.depMs, from, date), h('span', {}), last.arrMs != null ? timeCell(last.arrMs, to, date, 'right') : h('span', {})),
-    h('details', { class: 'tr-details', onclick: stop }, h('summary', {}, tr('Dettagli del trasferimento', 'Transfer details')), rows));
+    h('div', { class: 'tr-legs' }, rows));
 }
 
 function freeCard(day) {
@@ -160,7 +160,7 @@ export function dayBlock(day, today) {
         h('div', { class: 'dc-head' }, h('b', {}, day.code === 'RESERVE' ? 'Reserve' : 'Stand-by'), h('span', { class: 'muted' }, day.airport ?? '')),
         w ? h('div', { class: 'dc-times' }, timeCell(w.startMs, day.airport, day.date), h('span', {}), timeCell(w.endMs, day.airport, day.date, 'right')) : null));
     }
-    const parts = groupLegs(tl.legs);
+    const parts = groupPositioningLegs(tl.legs);
     const firstOf = (x) => (x.group ? x.items[0] : x);
     const lastOf = (x) => (x.group ? x.items[x.items.length - 1] : x);
     parts.forEach((x, i) => {
@@ -170,7 +170,7 @@ export function dayBlock(day, today) {
         const gap = durationMin(prev.arrMs, e.depMs);
         if (gap != null && gap > 0 && prev.leg.arr === e.leg.dep) body.push(h('div', { class: 'db-ground muted' }, tr(`${dur(gap)} a terra`, `${dur(gap)} on ground`)));
       }
-      body.push(x.group ? transferCard(x, day.date) : legCard(x, day.date, day));
+      body.push(x.group ? transferCard(x, day.date, day) : legCard(x, day.date, day));
     });
     if (co) {
       const t = times(co.ms, co.airport, day.date);

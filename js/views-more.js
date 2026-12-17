@@ -162,6 +162,7 @@ export function renderMore(view) {
         h('li', {}, tr('Fai ogni tanto un backup da qui sotto e conservalo dove tieni i documenti importanti.', 'Make a backup below from time to time and keep it with your important documents.')))),
     h('details', { class: 'howto' }, h('summary', {}, tr(`Novità versione ${VERSION}`, `What’s new in ${VERSION}`)),
       h('ul', {},
+        h('li', {}, tr('Trasferimenti in una sola card: terra e DH insieme, con i mezzi e l’attesa in piccolo; toccala per i dettagli di ogni tratta.', 'Positioning in a single card: ground and DH together, with each leg and the wait in small print; tap it for full leg details.')),
         h('li', {}, tr('Card hotel e nomi aeroporto più puliti: niente nomi spezzati o troncati a metà.', 'Tidier hotel cards and airport names: no split or half-truncated names.')),
         h('li', {}, tr('Aggiornamento dell’app corretto: se resta una versione vecchia, chiudi del tutto l’app e riaprila, poi Altro → Aggiorna l’app.', 'App updating fixed: if an old version sticks, fully close and reopen the app, then More → Update the app.')),
         h('li', {}, tr('Statistiche riordinate: limiti annuali in righe chiare, senza conteggio ferie.', 'Tidier statistics: annual limits in clear rows, leave balance removed.')),
