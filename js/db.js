@@ -37,7 +37,8 @@ export const addImport = (rec) => tx('readwrite', async (s, set) => set(await wr
 export const putImport = (rec) => tx('readwrite', (s) => wrap(s.put(rec)));
 export const deleteImport = (id) => tx('readwrite', (s) => wrap(s.delete(id)));
 export const clearImports = () => tx('readwrite', (s) => wrap(s.clear()));
-export async function replaceImports(list) {
-  await clearImports();
-  for (const rec of list) await addImport(rec);
-}
+// Sostituzione atomica: cancellazione e inserimenti nella stessa transazione.
+export const replaceImports = (list) => tx('readwrite', (s) => {
+  s.clear();
+  for (const rec of list) s.add(rec);
+});

@@ -13,6 +13,8 @@ const NAMES = [
   [/^GRT(\d+)_A$/, () => 'Ground Recurrent Training'],
   [/^RAD$/, () => 'Medical Check - RAD D.lgs'],
   [/^MED_PIL$/, () => 'Pilot Medical Check'],
+  [/^MED_CAB$/, () => 'Cabin Crew Medical Assessment'],
+  [/^MED_CC$/, () => 'Cabin Crew Medical Assessment'],
   [/^CRM_RT$/, () => 'CRM Recurrent Training'],
   [/^ESTPT_RT$/, () => 'EST Recurrent Practical Training'],
   [/^PSYSU_RT$/, () => 'Psychoactive Substances Recurrent'],
@@ -60,4 +62,15 @@ export function evaluateRecurrent(items, todayIso, thresholds = DEFAULT_THRESHOL
       return { ...it, name: prettyName(it.code, it.nameRaw), aircraft: aircraftOf(it.code), daysLeft, status: statusFor(daysLeft, thresholds) };
     })
     .sort((a, b) => a.expiry.localeCompare(b.expiry) || a.code.localeCompare(b.code));
+}
+
+
+// Voci tipicamente solo piloti / solo cabina. Le voci comuni (CRM, security,
+// dangerous goods...) restano per entrambi; quelle sconosciute non si nascondono.
+const PILOT_ONLY = /^(OPC|LC|LICENCE|MED_PIL|SIM\d+_RT|Z2_|ETOPS_RT)/;
+const CABIN_ONLY = /^(MED_CAB|MED_CC|CABIN|CC_)/;
+export function recurrentForRole(items, role) {
+  if (role === 'cabin') return items.filter((it) => !PILOT_ONLY.test(it.code));
+  if (role === 'pilot') return items.filter((it) => !CABIN_ONLY.test(it.code));
+  return items;
 }

@@ -9,6 +9,12 @@ export const LIMITS = {
   dt7: 60 * 60,
   dt14: 110 * 60,
   dt28: 190 * 60,
+  dutyYear: 2000 * 60,
+  ftYear: 900 * 60,
+  ft12m: 1000 * 60,
+  freeDaysYear: 96,
+  freeDaysMonthDue: 10,
+  freeDaysMonthMin: 7,
 };
 
 export function addDays(iso, n) {
@@ -53,4 +59,47 @@ export function rolling(daysByDate, endIso, n) {
 
 export function monthKey(iso) {
   return iso.slice(0, 7);
+}
+
+
+// Limiti annuali OMA 7.1.5 dai giorni importati. `complete` è vero solo se
+// l'anno è coperto per intero dai PDF: altrimenti i totali sono parziali e
+// vanno presentati come tali, mai come un "sei a posto".
+export function annualSummary(days, year) {
+  const y = String(year);
+  const inYear = days.filter((d) => d.date.startsWith(y));
+  const dates = new Set(days.map((d) => d.date));
+  let covered = 0;
+  for (let d = `${y}-01-01`; d <= `${y}-12-31`; d = addDays(d, 1)) if (dates.has(d)) covered++;
+  const yearDays = Math.round((Date.parse(`${y}-12-31T00:00:00Z`) - Date.parse(`${y}-01-01T00:00:00Z`)) / 86400000) + 1;
+  const ft = inYear.reduce((a, d) => a + hhmmToMinutes(d.ft), 0);
+  const dt = inYear.reduce((a, d) => a + hhmmToMinutes(d.dt), 0);
+  const freeDays = inYear.filter((d) => d.kind === 'off').length;
+  // FT in 12 mesi consecutivi: massimo su finestre mobili di 365 giorni.
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  let ft12m = 0;
+  for (const d of inYear) {
+    let sum = 0;
+    for (let i = 0; i < 365; i++) sum += hhmmToMinutes(byDate.get(addDays(d.date, -i))?.ft);
+    ft12m = Math.max(ft12m, sum);
+  }
+  return { year: Number(year), ft, dt, ft12m, freeDays, coveredDays: covered, yearDays, complete: covered >= yearDays };
+}
+
+// Riposi contrattuali CQPN art. 7: 10 giorni locali liberi spettanti al mese,
+// mai sotto 7; le assenze (ferie/malattia/infortunio/congedi) assorbono un
+// riposo ogni 3 giorni. `absenceDays` arriva dal chiamante (codici assenza).
+export function contractualRest(daysInMonth, absenceDays = 0) {
+  const free = daysInMonth.filter((d) => d.kind === 'off').length;
+  const absorbed = Math.floor(Math.max(0, absenceDays) / 3);
+  const due = Math.max(LIMITS.freeDaysMonthMin, LIMITS.freeDaysMonthDue - absorbed);
+  return { free, absorbed, due, min: LIMITS.freeDaysMonthMin, short: Math.max(0, due - free), belowMin: free < LIMITS.freeDaysMonthMin };
+}
+
+// Ferie CQPN art. 8: 34 giorni/anno, 36 dal decimo anno di anzianità
+// aziendale dichiarata dall'utente. Saldo dai giorni ferie importati.
+export function vacationBalance(days, year, seniorityYears = null) {
+  const used = days.filter((d) => d.date.startsWith(String(year)) && d.kind === 'vacation').length;
+  const entitlement = seniorityYears != null && seniorityYears >= 10 ? 36 : 34;
+  return { used, entitlement, remaining: entitlement - used, seniorityKnown: seniorityYears != null };
 }

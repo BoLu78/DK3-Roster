@@ -195,3 +195,25 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
 - Righe di nota che iniziano con una sigla di 3 lettere ("OPC 73 Trainee"): "OPC" non è più preso per un aeroporto.
 - Equipaggio aumentato: se il riposo della cabina non è scelto, si assume quello che serve per l'FDP pianificato
   (es. 2 dic, 4 piloti, FDP 14:55 → cabina 2:00, massimo 15:00) invece di 1:30 fisso.
+
+### Audit, OMA cap. 7 e CQPN (v1.21.0)
+
+- Guardie import: PDF di altra persona o stampato prima di quello presente;
+  merge per data di stampa; avvisi totali/codici sconosciuti/fusi; diagnostica
+  copiabile senza dati roster.
+- Stand-by aeroportuale/non aeroportuale (fattore duty, massimi, riduzione FDP,
+  protezione 23-07, tetto stand-by aeroportuale+FDP 16 h), reserve max 3 giorni.
+- Riposi: 14 h dopo riposo in volo ovunque, travelling hotel stimato da pickup,
+  notti locali post-rotazione e transizioni est/ovest, acclimatazione Δ=4 h,
+  night consecutive max 4 settori, delayed reporting numerico in logica,
+  opzione Extension da verificare dichiarata.
+- Limiti annuali duty/FT/12 mesi/giorni liberi con dati parziali dichiarati;
+  riposi contrattuali 10/7 con assorbimento assenze 3:1; saldo ferie 34/36.
+- Ruolo pilota/assistente: controlli cockpit e Cpt Discretion nascosti alla
+  cabina, recurrent filtrati, soglia 50 h per entrambi con nota cabina da
+  confermare. DH reinforced distinti a tariffa piena, fuori soglia dichiarato.
+- Onboarding, README, banner novità, controllo aggiornamenti, changelog in
+  Altro, backup v2 validato/atomico con impostazioni e nomi equipaggio locali,
+  informative meteo/famiglia precise, accessibilità (focus, testi, tastiera).
+- Restano da confermare con dati reali anonimi: codici PDF stand-by
+  aeroportuale/malattia/ferie cabina e dettagli Allegato B assistenti.

@@ -9,9 +9,17 @@ export const PER_DAY_MIN = 100; // 50 h / 30 giorni = 1h40 per ogni giorno di fe
 
 // codici della malattia: nei PDF di prova non c'è ancora, quindi si accettano i più probabili
 const SICK_RE = /^(SICK|SIC|MAL|MALATTIA|ILL|ILLNESS)\b/i;
+const INJURY_RE = /^(INJ|INJURY|INFORTUNIO)\b/i;
+const VACATION_RE = /^(HOL|VAC|LEAVE|FERIE)\b/i;
 
 export function isSickDay(day) {
   return [day.code, day.duty, ...(day.notes ?? [])].some((c) => typeof c === 'string' && SICK_RE.test(c.trim()));
+}
+export function isInjuryDay(day) {
+  return [day.code, day.duty, ...(day.notes ?? [])].some((c) => typeof c === 'string' && INJURY_RE.test(c.trim()));
+}
+export function isVacationDay(day) {
+  return day.kind === 'vacation' || [day.code, day.duty].some((c) => typeof c === 'string' && VACATION_RE.test(c.trim()));
 }
 
 const legMin = (l) => {
@@ -20,6 +28,7 @@ const legMin = (l) => {
   return (m(l.arrTime) - m(l.depTime) + 1440) % 1440;
 };
 const isAirDh = (l) => l.kind === 'transport' && /^DH\b/.test(l.code ?? '');
+export const isReinforcedDh = (l) => isAirDh(l) && (l.reinforced === true || /reinforced|\bRFDH\b/i.test(l.code ?? ''));
 
 // Trasferimenti in aereo (DH) del mese, divisi come da contratto:
 // - giro macchina (art. 6 bis): DH su volo Neos che parte dall'aeroporto dove si è appena atterrati con un
@@ -27,21 +36,28 @@ const isAirDh = (l) => l.kind === 'transport' && /^DH\b/.test(l.code ?? '');
 // - tutti gli altri DH (art. 6): valgono al 50%, pagati a parte, e non contano per la soglia.
 // I trasferimenti a terra (bus, mezzo proprio) non contano.
 export function dhSplit(days, base = 'MXP') {
-  const out = { giro: [], positioning: [] };
+  const out = { giro: [], positioning: [], reinforced: [] };
   const legs = [...days].sort((a, b) => a.date.localeCompare(b.date)).flatMap((d) => (d.legs ?? []).map((l) => ({ ...l, date: d.date })));
   legs.forEach((l, i) => {
     if (!isAirDh(l)) return;
     const prev = legs[i - 1];
-    const giro = /^DH NO\b/.test(l.code) && prev?.kind === 'flight' && prev.arr === l.dep && l.arr === base;
-    (giro ? out.giro : out.positioning).push({ date: l.date, code: l.code, dep: l.dep, arr: l.arr, min: legMin(l) });
+    // DH reinforced (Allegato A art. 7): tariffa piena, distinti dagli altri.
+    // Il testo non chiarisce se contano per la soglia 50 h: qui NON contano,
+    // e l'interfaccia lo dichiara. Il giro macchina resta un'euristica: il
+    // contratto chiede stesso aeromobile dopo servizio attivo e rientro in
+    // base, ma il PDF non riporta la matricola dell'aeromobile.
+    const giro = !isReinforcedDh(l) && /^DH NO\b/.test(l.code) && prev?.kind === 'flight' && prev.arr === l.dep && l.arr === base;
+    const bucket = isReinforcedDh(l) ? out.reinforced : giro ? out.giro : out.positioning;
+    bucket.push({ date: l.date, code: l.code, dep: l.dep, arr: l.arr, min: legMin(l) });
   });
   return out;
 }
 
 // days: giorni del mese (dal parser). extraSick: giorni di malattia scritti a mano perché non sono nel PDF.
 export function contractMonth(days, { extraSick = 0, todayIso = null, base = 'MXP' } = {}) {
-  const vacation = days.filter((d) => d.kind === 'vacation').length;
-  const sickPdf = days.filter((d) => d.kind !== 'vacation' && isSickDay(d)).length;
+  const vacation = days.filter((d) => isVacationDay(d)).length;
+  const sickPdf = days.filter((d) => !isVacationDay(d) && isSickDay(d)).length;
+  const injuryPdf = days.filter((d) => !isVacationDay(d) && !isSickDay(d) && isInjuryDay(d)).length;
   const extra = Math.max(0, extraSick | 0);
   const absent = vacation + sickPdf + extra;
   const targetMin = Math.max(0, BASE_MIN - absent * PER_DAY_MIN);
@@ -55,7 +71,8 @@ export function contractMonth(days, { extraSick = 0, todayIso = null, base = 'MX
   const doneMin = todayIso ? sum(days.filter((d) => d.date <= todayIso)) : null;
   const giroMin = dh.giro.reduce((a, g) => a + g.min, 0);
   const posMin = dh.positioning.reduce((a, g) => a + g.min, 0);
+  const reinforcedMin = dh.reinforced.reduce((a, g) => a + g.min, 0);
   const flightMin = days.reduce((a, d) => a + hhmmToMinutes(d.ft), 0);
   const simMin = days.reduce((a, d) => a + hhmmToMinutes(d.simFt), 0);
-  return { baseMin: BASE_MIN, targetMin, ftMin, flightMin, simMin, doneMin, perDay, giro: dh.giro, giroMin, positioning: dh.positioning, posMin, posPaidMin: Math.round(posMin / 2), vacation, sickPdf, extraSick: extra, absent, diffMin: ftMin - targetMin };
+  return { baseMin: BASE_MIN, targetMin, ftMin, flightMin, simMin, doneMin, perDay, giro: dh.giro, giroMin, positioning: dh.positioning, posMin, posPaidMin: Math.round(posMin / 2), reinforced: dh.reinforced, reinforcedMin, reinforcedPaidMin: reinforcedMin, vacation, sickPdf, injuryPdf, extraSick: extra, absent, diffMin: ftMin - targetMin };
 }

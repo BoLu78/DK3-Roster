@@ -194,6 +194,6 @@ export function dayBlock(day, today) {
   body.push(hotelPill(day));
 
   const cls = ['db', 'day', k.cls, day.kind, day.date === today ? 'today' : '', changed ? 'changed' : '', isExt ? 'ext' : ''].filter(Boolean).join(' ');
-  return h('div', { class: cls, role: 'button', tabindex: '0', onclick: () => actions.openDay(day.date), onkeydown: (ev) => ev.key === 'Enter' && actions.openDay(day.date), 'aria-label': day.date },
+  return h('div', { class: cls, role: 'button', tabindex: '0', onclick: () => actions.openDay(day.date), onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); actions.openDay(day.date); } }, 'aria-label': `${day.date} ${day.kind}` },
     dateCol, h('div', { class: 'db-bar' }), h('div', { class: 'db-body' }, body));
 }

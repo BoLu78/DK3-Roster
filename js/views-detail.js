@@ -98,7 +98,8 @@ function fdpCard(d, day) {
   const limitedTxt = d.limitedBy === 'cabin'
     ? tr(`Limita la cabina: ${fmtHM(L.inflightCabin ?? L.basic)} (piloti ${fmtHM(L.inflightPilots)})`, `Cabin crew is limiting: ${fmtHM(L.inflightCabin ?? L.basic)} (pilots ${fmtHM(L.inflightPilots)})`)
     : d.limitedBy === 'pilots' ? tr(`Limitano i piloti: ${fmtHM(L.inflightPilots)} (cabina ${fmtHM(L.inflightCabin)})`, `Pilots are limiting: ${fmtHM(L.inflightPilots)} (cabin ${fmtHM(L.inflightCabin)})`) : null;
-  const seg = d.crewLocked
+  const isCabin = state.settings.role === 'cabin';
+  const seg = isCabin ? h('div', { class: 'muted', style: 'font-size:13px;margin:6px 0' }, tr('Controlli equipaggio cockpit nascosti per il ruolo assistente.', 'Cockpit crew controls hidden for the cabin role.')) : d.crewLocked
     ? h('div', { class: 'muted', style: 'font-size:13px;margin:6px 0' }, tr('Piloti: 2 (standard) · riposo in volo non ammesso con Extension', 'Pilots: 2 (standard) · in-flight rest not allowed with Extension'))
     : h('div', {},
         h('div', { class: 'crewseg' }, h('span', { class: 'muted' }, tr('Piloti', 'Pilots')), h('div', { class: 'seg' }, [2, 3, 4].map((n) => h('button', { 'aria-pressed': String(d.crew === n), onclick: () => setCrew(n) }, n === 2 ? '2 (standard)' : String(n))))),
@@ -132,24 +133,25 @@ function fdpCard(d, day) {
     ? h('div', { class: 'offblocks' },
         h('div', { class: 'offblocks-title' }, `${tr('Ultimo sblocco da', 'Latest off-block from')} ${f.firstDepApt}`),
         latestOffBlock(limitMin, 'max', tr('Massimo', 'Maximum'), null),
-        latestOffBlock(L.discretion, 'disc', 'Cpt Discretion', f.firstDepAtHub ? tr(`Da evitare a ${f.firstDepApt}: base/hub con riserve e stand-by (OMA 7.2.1)`, `To be avoided at ${f.firstDepApt}: base/hub with reserve and standby crew (OM-A 7.2.1)`) : null),
+        isCabin ? null : latestOffBlock(L.discretion, 'disc', 'Cpt Discretion', f.firstDepAtHub ? tr(`Da evitare a ${f.firstDepApt}: base/hub con riserve e stand-by (OMA 7.2.1)`, `To be avoided at ${f.firstDepApt}: base/hub with reserve and standby crew (OM-A 7.2.1)`) : null),
         h('small', { class: 'muted' }, tr('Orari validi se il ritardo nasce dopo il check-in. Se ti avvisano del ritardo prima di presentarti, si applica il delayed reporting (OMA 7.2.2) e i limiti cambiano.', 'Valid if the delay arises after check-in. If you are told about the delay before reporting, delayed reporting applies (OM-A 7.2.2) and the limits change.')))
     : null;
   const rows = [
     offBlock,
     h('div', { class: 'fdp-row' }, h('span', {}, tr('Effettivo', 'Actual'), h('small', {}, utcRange(f.startMs, f.min))), h('b', {}, `${fmtHM(f.min)} h`)),
     limitMin != null ? limitRow(tr('Massimo', 'Maximum'), limitMin, kindTxt) : h('div', { class: 'fdp-row' }, h('span', {}, tr('Massimo', 'Maximum')), h('b', {}, tr('n.d.', 'n/a'))),
-    L.discretion != null ? limitRow('Cpt Discretion', L.discretion, null) : null,
+    !isCabin && L.discretion != null ? limitRow('Cpt Discretion', L.discretion, null) : null,
     d.gapMin != null ? h('div', { class: `fdp-row gap ${stat}` }, h('span', {}, tr('Margine al massimo', 'Margin to maximum')), h('b', {}, `${d.gapMin < 0 ? '−' : ''}${fmtHM(Math.abs(d.gapMin))} h`)) : null,
-    L.discretion != null ? h('div', { class: `fdp-row gap ${f.min > L.discretion ? 'over' : 'ok'}` }, h('span', {}, tr('Margine Cpt Discretion', 'Cpt Discretion margin')), h('b', {}, `${f.min > L.discretion ? '−' : ''}${fmtHM(Math.abs(L.discretion - f.min))} h`)) : null,
+    !isCabin && L.discretion != null ? h('div', { class: `fdp-row gap ${f.min > L.discretion ? 'over' : 'ok'}` }, h('span', {}, tr('Margine Cpt Discretion', 'Cpt Discretion margin')), h('b', {}, `${f.min > L.discretion ? '−' : ''}${fmtHM(Math.abs(L.discretion - f.min))} h`)) : null,
   ];
   const tags = d.tags.map((t) => h('span', { class: 'chip warn' }, { presto: tr('Inizio presto', 'Early start'), tardi: tr('Fine tardi', 'Late finish'), notte: tr('Servizio notturno', 'Night duty') }[t] ?? t));
   if (day.flags.includes('E_FDP')) tags.unshift(h('span', { class: 'chip ext' }, 'EXTENSION'));
-  return h('div', { class: 'card' }, h('h2', {}, `FDP cockpit${d.dates[0] !== day.date ? ` · ${tr('servizio iniziato il', 'duty started on')} ${d.dates[0].slice(8)}/${d.dates[0].slice(5, 7)}` : ''}`),
+  return h('div', { class: 'card' }, h('h2', {}, `FDP${isCabin ? '' : ' cockpit'}${d.dates[0] !== day.date ? ` · ${tr('servizio iniziato il', 'duty started on')} ${d.dates[0].slice(8)}/${d.dates[0].slice(5, 7)}` : ''}`),
     seg, rows,
     h('p', { class: 'muted', style: 'font-size:12.5px;margin-top:8px' }, `${sub} · ${STATE_TXT()[d.acclimatisation.state]}.`),
     d.notes.length ? h('ul', { class: 'ftl-notes' }, d.notes.map((n) => h('li', {}, n))) : null,
     tags.length ? h('div', { class: 'tagrow' }, tags) : null,
+    h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Indicazione dai PDF importati: non sostituisce manuale operativo e contratto.', 'Indication from the imported PDFs: it does not replace the operations manual and contract.')),
   );
 }
 

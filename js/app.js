@@ -1,6 +1,8 @@
 // DK3 Roster - avvio, navigazione e import.
 import { h, fmtMonth, todayIso } from './util.js';
-import { state, actions, hasData, monthKeys } from './state.js';
+import { state, actions, hasData, monthKeys, saveSettings } from './state.js';
+import { VERSION } from './version.js';
+import { checkForUpdate } from './update.js';
 import { allImports, addImport, putImport } from './db.js';
 import { mergeImports, pendingChangeDates } from '../src/merge.js';
 import { analyze } from '../src/ftl.js';
@@ -38,7 +40,7 @@ function computeFtl() {
     state.tails = new Map();
   }
   try {
-    state.ftl = analyze([...state.data.days.values()], { base: state.data.pilot?.base ?? 'MXP', airports: state.data.airports, crewByDuty: state.settings.ftlCrew ?? {}, cabinRestByDuty: state.settings.ftlCabinRest ?? {}, hubs: state.settings.hubs ?? ['MXP', 'VRN', 'FCO'] });
+    state.ftl = analyze([...state.data.days.values()], { base: state.data.pilot?.base ?? 'MXP', airports: state.data.airports, crewByDuty: state.settings.ftlCrew ?? {}, cabinRestByDuty: state.settings.ftlCabinRest ?? {}, hubs: state.settings.hubs ?? ['MXP', 'VRN', 'FCO'], role: state.settings.role, standbyDefault: state.settings.standbyDefault ?? 'other' });
   } catch (e) {
     console.error('Controllo FTL non riuscito', e);
     state.ftl = null;
@@ -66,7 +68,7 @@ async function load() {
 function renderTabs() {
   const n = alertCount();
   $('tabs').setAttribute('aria-label', tr('Sezioni', 'Sections'));
-  $('tabs').replaceChildren(...TABS().map(([id, label]) => h('button', { 'aria-current': state.tab === id ? 'page' : null, onclick: () => actions.go(id) },
+  $('tabs').replaceChildren(...TABS().map(([id, label]) => h('button', { 'aria-current': state.tab === id ? 'page' : null, 'aria-label': label, onclick: () => actions.go(id) },
     h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', html: ICONS[id] }), label, id === 'exp' && n ? h('span', { class: 'badge' }, n) : null)));
 }
 
@@ -87,15 +89,32 @@ function renderTop() {
 }
 
 function emptyState() {
-  return h('div', { class: 'empty-state' }, h('div', { class: 'ico' }, '✈️'), h('h2', {}, 'DK3 Roster'),
-    h('p', {}, tr('Importa il PDF “Individual duty plan” esportato da NetLine/Crew. La lettura avviene sul tuo telefono: i turni non vengono inviati da nessuna parte.', 'Import the “Individual duty plan” PDF exported from NetLine/Crew. It is read on your phone: your roster is never sent anywhere.')),
+  const roleBtn = (role, label) => h('button', { class: state.settings.role === role ? 'btn' : 'btn secondary', 'aria-pressed': String(state.settings.role === role), onclick: () => { state.settings.role = role; saveSettings(); render(); } }, label);
+  return h('div', { class: 'empty-state' }, h('div', { class: 'ico', 'aria-hidden': 'true' }, '✈️'), h('h2', {}, 'DK3 Roster'),
+    h('p', {}, tr('I tuoi turni Neos sul telefono, senza account e senza inviare dati da nessuna parte.', 'Your Neos roster on your phone, with no account and no data sent anywhere.')),
+    h('ol', { class: 'onboarding' },
+      h('li', {}, h('b', {}, tr('Installa l’app: ', 'Install the app: ')), tr('da Safari/Chrome usa “Aggiungi alla schermata Home”.', 'in Safari/Chrome use “Add to Home Screen”.')),
+      h('li', {}, h('b', {}, tr('Esporta il PDF: ', 'Export the PDF: ')), tr('in NetLine/Crew apri “Individual duty plan” e salva/condividi il PDF.', 'in NetLine/Crew open “Individual duty plan” and save/share the PDF.')),
+      h('li', {}, h('b', {}, tr('Importa qui: ', 'Import it here: ')), tr('tocca “Importa PDF” e scegli il file. A ogni nuovo roster, importa il PDF nuovo.', 'tap “Import PDF” and pick the file. For every new roster, import the new PDF.')),
+      h('li', {}, h('b', {}, tr('Fai un backup: ', 'Make a backup: ')), tr('da Altro → Backup, così non perdi i turni se cambi telefono.', 'in More → Backup, so you do not lose your roster if you change phone.'))),
+    h('p', {}, tr('Sei pilota o assistente di volo? Serve per mostrare solo i controlli giusti.', 'Are you a pilot or cabin crew? This shows only the right checks.')),
+    h('div', { class: 'row', style: 'gap:8px;justify-content:center' }, roleBtn('pilot', tr('Pilota', 'Pilot')), roleBtn('cabin', tr('Assistente di volo', 'Cabin crew'))),
     h('button', { class: 'btn', onclick: () => actions.pickPdf() }, tr('Importa PDF', 'Import PDF')));
+}
+
+function versionBanner() {
+  if (!state.imports.length || state.settings.lastSeenVersion === VERSION) return null;
+  return h('div', { class: 'card update-banner', role: 'status' },
+    h('b', {}, tr(`Novità nella versione ${VERSION}`, `What’s new in version ${VERSION}`)),
+    h('p', { class: 'muted' }, tr('Guardie import, stand-by aeroportuale, ruolo pilota/assistente, limiti annuali, backup completo e guida iniziale. Dettagli in Altro → Novità.', 'Import guards, airport standby, pilot/cabin role, annual limits, full backup and a starter guide. Details in More → What’s new.')),
+    h('button', { class: 'btn secondary small', onclick: () => { state.settings.lastSeenVersion = VERSION; saveSettings(); render(); } }, tr('Ho capito', 'Got it')));
 }
 
 function render() {
   renderTabs();
   renderTop();
   const needsData = ['list', 'cal', 'map', 'stats'].includes(state.tab);
+  const banner = versionBanner();
   if (needsData && !hasData()) view.replaceChildren(emptyState());
   else if (state.tab === 'list') renderList(view);
   else if (state.tab === 'cal') renderCalendar(view);
@@ -103,6 +122,7 @@ function render() {
   else if (state.tab === 'stats') renderStats(view);
   else if (state.tab === 'exp') renderRecurrent(view);
   else renderMore(view);
+  if (banner && hasData()) view.prepend(banner);
 }
 
 let toastTimer;
@@ -142,7 +162,18 @@ function busy(msg) {
 export async function importBuffer(buffer, fileName) {
   busy(tr('Leggo il PDF…', 'Reading the PDF…'));
   try {
-    const { record, reread } = await readRoster(buffer, state.imports, fileName);
+    const { record, reread, guard = [] } = await readRoster(buffer, state.imports, fileName);
+    if (guard.length) {
+      const lines = guard.map((g) => g.kind === 'different-person'
+        ? tr('Attenzione: questo PDF sembra di un’altra persona (codice diverso da quello già importato).', 'Warning: this PDF looks like it belongs to someone else (different code from the one already imported).')
+        : g.kind === 'older-print'
+          ? tr('Attenzione: questo PDF è stato stampato prima di quello già presente per lo stesso periodo. I turni più recenti non verranno sovrascritti.', 'Warning: this PDF was printed before the one already present for the same period. Newer duties will not be overwritten.')
+          : tr('Attenzione: nel PDF manca la data di stampa, quindi non posso verificare se è la versione più recente.', 'Warning: the PDF has no print date, so I cannot check whether it is the newest version.'));
+      if (!confirm(`${lines.join('\n')}\n\n${tr('Importarlo comunque?', 'Import it anyway?')}`)) {
+        $('toast').hidden = true;
+        return;
+      }
+    }
     if (reread) await putImport(record);
     else record.id = await addImport(record);
     await load();
@@ -191,15 +222,23 @@ async function updateWeather(force = false) {
     }
   }
 }
+let lastUpdateCheck = 0;
+async function maybeCheckUpdate() {
+  if (Date.now() - lastUpdateCheck < 6 * 3600000) return;
+  lastUpdateCheck = Date.now();
+  try { await checkForUpdate(); } catch { /* offline o sito irraggiungibile: riproverà più tardi */ }
+}
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && hasData()) {
-    render(); // aggiorna "oggi" e le scadenze
-    updateWeather(); // il meteo si riscarica se ha più di 3 ore
+  if (document.visibilityState === 'visible') {
+    maybeCheckUpdate();
+    if (hasData()) {
+      render(); // aggiorna "oggi" e le scadenze
+      updateWeather(); // il meteo si riscarica se ha più di 3 ore
+    }
   }
 });
 
 // ---------------------------------------------------------------- avvio
-window.__dk3 = { state, importBuffer, actions };
 // Il Briefing è stato tolto (6 ott 2026): cancella dal telefono i suoi dati e le regole importate
 try {
   ['dk3-briefing', 'dk3-rules'].forEach((k) => localStorage.removeItem(k));
@@ -215,7 +254,10 @@ try {
 }
 render();
 updateWeather();
-navigator.storage?.persist?.().catch(() => {});
+maybeCheckUpdate();
+navigator.storage?.persist?.().then((ok) => {
+  if (!ok && hasData()) actions.toast(tr('Archivio non persistente: fai un backup da Altro, il telefono potrebbe cancellare i dati', 'Storage is not persistent: make a backup in More, the phone may delete the data'));
+}).catch(() => {});
 
 // in sviluppo (localhost) il service worker è spento, per vedere subito le modifiche; si prova con ?sw
 const dev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !location.search.includes('sw');

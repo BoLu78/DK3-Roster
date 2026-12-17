@@ -1,7 +1,7 @@
 // Import del PDF: pdf.js (copiato in vendor/, niente CDN) + parser.
 import './polyfills.js';
 import { parsePdf, checkTotals } from '../src/parser.js';
-import { changesFor } from '../src/merge.js';
+import { changesFor, importGuard } from '../src/merge.js';
 import { tr } from '../src/i18n.js';
 
 let pdfjsPromise;
@@ -41,12 +41,13 @@ export async function readRoster(arrayBuffer, existingImports, fileName = '') {
   if (dup) {
     // stesso PDF già importato: lo si rilegge con la versione attuale dell'app e si aggiornano i dati
     // salvati (servono le correzioni del parser). Restano data di import e modifiche già viste.
-    return { record: { ...dup, fileName: fileName || dup.fileName, roster }, check: checkTotals(roster), changes: dup.changes, reread: true };
+    return { record: { ...dup, fileName: fileName || dup.fileName, roster }, check: checkTotals(roster), changes: dup.changes, reread: true, guard: [] };
   }
   const changes = changesFor(existingImports, roster);
   return {
     record: { importedAt: new Date().toISOString(), fileName, roster, changes: changes.count ? changes : null, seen: !changes.count },
     check: checkTotals(roster),
     changes,
+    guard: importGuard(existingImports, roster),
   };
 }

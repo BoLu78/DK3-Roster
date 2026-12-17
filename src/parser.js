@@ -200,6 +200,8 @@ function emptyDay(date, dow) {
     dow,
     kind: 'blank', // flight | transport | standby | sim | off | blank
     code: null, // OFF, STAND-BY, RESERVE ...
+    standbyType: null, // airport | other | reserve (OMA 7.1.11)
+    unknownCodes: [],
     airport: null,
     window: null, // finestra oraria di OFF/STAND-BY
     pickup: null,
@@ -279,10 +281,17 @@ function applyRow(day, c) {
   }
 
   const duty = c.duty;
-  if (/^(OFF|STAND-BY|RESERVE|HOL)$/.test(duty)) {
-    day.code = duty;
+  const standbyType = /^(AIRPORT[ -]?STAND-?BY|APT[ -]?(STBY|SBY)|A\/?SBY|ASBY|STBY[ -]?APT|SBY[ -]?APT)$/i.test(duty) ? 'airport'
+    : /^(STAND-?BY|STBY|SBY)$/i.test(duty) ? 'other'
+    : /^(RESERVE|RSV)$/i.test(duty) ? 'reserve' : null;
+  if (/^(OFF|HOL|VAC|LEAVE|FERIE)$/i.test(duty) || standbyType) {
+    day.code = standbyType === 'reserve' ? 'RESERVE' : standbyType ? 'STAND-BY' : /^(HOL|VAC|LEAVE|FERIE)$/i.test(duty) ? 'HOL' : 'OFF';
+    if (standbyType) day.standbyType = standbyType;
     day.airport = c.dep;
     if (c.depTime && c.arrTime && !(c.depTime === '0000' && c.arrTime === '0000')) day.window = { start: c.depTime, end: c.arrTime };
+  } else if (/^(SICK|SIC|MAL|MALATTIA|ILL|ILLNESS|INJ|INJURY|INFORTUNIO)$/i.test(duty)) {
+    day.code = duty.toUpperCase();
+    day.airport = c.dep;
   } else if (/^Pick Up$/.test(duty)) {
     day.pickup ??= c.depTime;
     day.seq.push({ t: 'pickup', time: c.depTime });
@@ -311,6 +320,7 @@ function applyRow(day, c) {
     day.seq.push({ t: 'leg', index: day.legs.length - 1 });
   } else if (duty) {
     day.notes.push(duty);
+    day.unknownCodes.push(duty.split(' ')[0]);
   } else if (c.notes && !c.depTime && !c.arrTime && !c.hotel && !c.marker) {
     // riga di nota: va all'ultimo servizio ("LC 73 Trainee", "OPC 73 Trainee").
     // "OPC" cade nella colonna degli aeroporti e sembra un codice IATA: fa parte della nota
@@ -325,6 +335,11 @@ function applyRow(day, c) {
     if (text && last) last.note = [last.note, text].filter(Boolean).join(' ');
     else if (text) day.notes.push(text);
   }
+  if (/reinforced/i.test(`${c.notes} ${c.info}`)) {
+    const last = day.legs.at(-1);
+    if (last) last.reinforced = true;
+    day.flags.push('DH_REINFORCED');
+  }
   if (c.ft && !day.ft) day.ft = c.ft;
   if (c.dt && !day.dt) day.dt = c.dt;
   if (c.simFt) day.simFt = c.simFt;
@@ -338,6 +353,7 @@ function kindFromContent(day) {
   if (day.code === 'OFF') return 'off';
   if (day.code === 'HOL') return 'vacation';
   if (day.code === 'STAND-BY' || day.code === 'RESERVE') return 'standby';
+  if (/^(SICK|SIC|MAL|MALATTIA|ILL|ILLNESS|INJ|INJURY|INFORTUNIO)$/.test(day.code ?? '')) return 'other';
   if (day.code === 'X' || day.checkOut || day.hotel) return 'rest';
   return 'blank';
 }
@@ -604,6 +620,10 @@ export function parseRoster(pages) {
   meta.localTimes = !!meta.localTimes;
   const unknownTz = new Set();
   for (const day of [...days, ...spill]) normalizeTimes(day, meta, airports, unknownTz);
+  const unknownCodes = [...new Set(days.flatMap((d) => d.unknownCodes ?? []))];
+  if (unknownCodes.length) warnings.push(tr(`Codici non riconosciuti nel PDF: ${unknownCodes.join(', ')}. Controlla quei giorni: potrebbero essere servizi o assenze letti male.`, `Unrecognised codes in the PDF: ${unknownCodes.join(', ')}. Check those days: duties or absences may have been misread.`));
+  const blankDays = days.filter((d) => d.kind === 'blank' || d.kind === 'other').length;
+  if (blankDays) warnings.push(tr(`${blankDays} giorn${blankDays === 1 ? 'o' : 'i'} senza tipo riconosciuto: controlla il PDF originale.`, `${blankDays} day${blankDays === 1 ? '' : 's'} with no recognised type: check the original PDF.`));
   if (unknownTz.size) warnings.push(tr(`Fuso orario sconosciuto per ${[...unknownTz].join(', ')}: orari lasciati come scritti nel PDF`, `Unknown time zone for ${[...unknownTz].join(', ')}: times left as printed in the PDF`));
 
   return { meta, days, spill, totals, hotels, airports, recurrent, warnings };

@@ -8,7 +8,9 @@ import { deleteImport, clearImports, replaceImports, putImport, allImports } fro
 import { VERSION } from './version.js';
 import { refreshWeather, clearWeather } from './weather-ui.js';
 import { markAllSeen } from './seen.js';
-import { forceReload } from './update.js';
+import { forceReload, checkForUpdate } from './update.js';
+import { importDiagnostic } from '../src/merge.js';
+import { validateBackup, makeBackup } from '../src/backup.js';
 import { fleetsFlown, fleetsInExpiries, countsFleet } from './views-recurrent.js';
 import { tr, setLang, locale } from '../src/i18n.js';
 import { changeLine } from '../src/diff.js';
@@ -53,7 +55,13 @@ export function showImportSheet(imp, { fresh = false } = {}) {
           h('div', { class: 'cmp' }, h('span', {}, 'FT'), h('span', {}, `${c.computed.ft} (PDF ${c.printed.ft ?? '—'})`, mark(c.ftOk))),
           h('div', { class: 'cmp' }, h('span', {}, 'DT'), h('span', {}, `${c.computed.dt} (PDF ${c.printed.dt ?? '—'})`, mark(c.dtOk))),
           h('div', { class: 'cmp' }, h('span', {}, tr('Giorni Off', 'Days off')), h('span', {}, `${c.computed.offDays} (PDF ${c.printed.offDays ?? '—'})`, mark(c.offOk)))),
-        r.warnings?.length ? h('div', { class: 'bad', style: 'margin-top:8px' }, r.warnings.join(' · ')) : null),
+        [c.ftOk, c.dtOk, c.offOk].includes(false) ? h('div', { class: 'bad', role: 'alert', style: 'margin-top:8px;font-weight:700' }, tr('Attenzione: i totali calcolati non coincidono con quelli stampati nel PDF. Controlla i giorni prima di fidarti dei calcoli.', 'Warning: computed totals do not match the totals printed in the PDF. Check the days before trusting the calculations.')) : null,
+        r.warnings?.length ? h('div', { class: 'bad', role: 'alert', style: 'margin-top:8px' }, r.warnings.join(' · ')) : null,
+        h('button', { class: 'btn secondary small', style: 'margin-top:10px', onclick: async () => {
+          const text = importDiagnostic({ version: VERSION, roster: r, check: c });
+          try { await navigator.clipboard.writeText(text); actions.toast(tr('Diagnostica copiata (senza dati dei turni)', 'Diagnostic copied (no roster data)')); }
+          catch { prompt(tr('Copia la diagnostica:', 'Copy the diagnostic:'), text); }
+        } }, tr('Copia diagnostica senza dati turni', 'Copy diagnostic without roster data'))),
       ch ? [h('div', { class: 'card changes' }, h('h2', {}, tr('Cosa è cambiato rispetto alla versione precedente', 'What changed since the previous version')), h('div', {}, tr(`${ch.count} giorn${ch.count === 1 ? 'o' : 'i'}: ${ch.added.length} aggiunt${ch.added.length === 1 ? 'o' : 'i'}, ${ch.removed.length} tolt${ch.removed.length === 1 ? 'o' : 'i'}, ${ch.changed.length} modificat${ch.changed.length === 1 ? 'o' : 'i'}`, `${ch.count} day${ch.count === 1 ? '' : 's'}: ${ch.added.length} added, ${ch.removed.length} removed, ${ch.changed.length} changed`))), group(tr('Aggiunti', 'Added'), ch.added), group(tr('Tolti', 'Removed'), ch.removed), group(tr('Modificati', 'Changed'), ch.changed),
         imp.seen && !state.pending.size ? null : h('button', { class: 'btn secondary', onclick: async () => { await markAllSeen(); await actions.refresh(); actions.toast(tr('Pallini tolti', 'Markers cleared')); showImportSheet(state.imports.find((i) => i.id === imp.id) ?? imp); } }, tr('Segna tutte come viste (toglie i pallini)', 'Mark all as seen (clears markers)'))]
         : h('div', { class: 'card' }, h('h2', {}, tr('Modifiche', 'Changes')), h('div', { class: 'muted' }, state.imports.length > 1 ? tr('Nessuna modifica rispetto alla versione precedente.', 'No changes since the previous version.') : tr('Primo import di questo periodo: niente da confrontare.', 'First import for this period: nothing to compare.'))),
@@ -130,6 +138,38 @@ export function renderMore(view) {
     h('label', { class: 'field' }, h('span', {}, 'App in inglese / English'), en),
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Menu, pulsanti, note FTL ed export del calendario in inglese. I testi del PDF (hotel, note) restano come sono.', 'Menus, buttons, FTL notes and calendar export in English. Text from the PDF (hotels, remarks) stays as it is.'))));
 
+  // ruolo, stand-by predefinito, anzianità ferie
+  const roleSel = h('select', { 'aria-label': tr('Ruolo', 'Role') },
+    h('option', { value: '', selected: !s.role }, tr('Non scelto', 'Not chosen')),
+    h('option', { value: 'pilot', selected: s.role === 'pilot' }, tr('Pilota', 'Pilot')),
+    h('option', { value: 'cabin', selected: s.role === 'cabin' }, tr('Assistente di volo', 'Cabin crew')));
+  roleSel.addEventListener('change', () => { s.role = roleSel.value || null; saveSettings(); actions.ftlChanged(); });
+  const sbySel = h('select', { 'aria-label': tr('Tipo di stand-by predefinito', 'Default standby type') },
+    h('option', { value: 'other', selected: s.standbyDefault !== 'airport' }, tr('Non aeroportuale (25% duty, max 16 h)', 'Other standby (25% duty, max 16 h)')),
+    h('option', { value: 'airport', selected: s.standbyDefault === 'airport' }, tr('Aeroportuale (100% duty, max 10 h)', 'Airport standby (100% duty, max 10 h)')));
+  sbySel.addEventListener('change', () => { s.standbyDefault = sbySel.value; saveSettings(); actions.ftlChanged(); });
+  const seniority = h('input', { type: 'number', min: 0, max: 50, value: s.seniorityYears ?? '', inputmode: 'numeric', 'aria-label': tr('Anni di anzianità aziendale', 'Years of company seniority') });
+  seniority.addEventListener('change', () => { s.seniorityYears = seniority.value === '' ? null : Math.max(0, Math.min(50, Number(seniority.value) || 0)); saveSettings(); actions.refresh(); });
+  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Ruolo e regole', 'Role and rules')),
+    h('label', { class: 'field' }, h('span', {}, tr('Ruolo', 'Role')), roleSel),
+    h('label', { class: 'field' }, h('span', {}, tr('Stand-by nel PDF senza tipo chiaro', 'Standby in the PDF with no clear type')), sbySel),
+    h('label', { class: 'field' }, h('span', {}, tr('Anzianità aziendale (anni, per le ferie)', 'Company seniority (years, for leave)')), seniority),
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Se il PDF distingue lo stand-by aeroportuale, l’app usa quel tipo; altrimenti vale questa scelta. Per gli assistenti la soglia è 50 ore come per i piloti, ma i dettagli del contratto cabina restano da confermare.', 'If the PDF marks airport standby, the app uses that type; otherwise this choice applies. Cabin crew also have the 50-hour threshold, but cabin contract details still need confirmation.'))));
+
+  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Guida rapida e novità', 'Quick guide and what’s new')),
+    h('details', { class: 'howto' }, h('summary', {}, tr('Come si usa', 'How to use it')),
+      h('ol', {},
+        h('li', {}, tr('Installa l’app con “Aggiungi alla schermata Home”.', 'Install the app with “Add to Home Screen”.')),
+        h('li', {}, tr('In NetLine/Crew esporta il PDF “Individual duty plan”.', 'In NetLine/Crew export the “Individual duty plan” PDF.')),
+        h('li', {}, tr('Importalo qui con “＋ PDF”. A ogni cambio roster importa il PDF nuovo: l’app evidenzia le modifiche.', 'Import it here with “＋ PDF”. For every roster change import the new PDF: the app highlights changes.')),
+        h('li', {}, tr('Fai ogni tanto un backup da qui sotto e conservalo dove tieni i documenti importanti.', 'Make a backup below from time to time and keep it with your important documents.')))),
+    h('details', { class: 'howto' }, h('summary', {}, tr(`Novità versione ${VERSION}`, `What’s new in ${VERSION}`)),
+      h('ul', {},
+        h('li', {}, tr('Avvisi se importi un PDF di un’altra persona o più vecchio di quello presente.', 'Warnings if you import someone else’s PDF or an older one.')),
+        h('li', {}, tr('Stand-by aeroportuale e non aeroportuale con regole diverse; riduzioni FDP e tetto 16 h.', 'Airport and other standby with different rules; FDP reductions and the 16 h cap.')),
+        h('li', {}, tr('Ruolo pilota/assistente, limiti annuali, riposi contrattuali e saldo ferie.', 'Pilot/cabin role, annual limits, contractual days off and leave balance.')),
+        h('li', {}, tr('Backup completo con impostazioni e nomi equipaggio locali, verificato prima del ripristino.', 'Full backup with settings and local crew names, checked before restoring.'))))));
+
   // stile dell'elenco turni
   const style = h('div', { class: 'seg' }, [['cards', tr('Card', 'Cards')], ['compact', tr('Compatto', 'Compact')]].map(([v, label]) =>
     h('button', { 'aria-pressed': String((s.listStyle ?? 'cards') === v), onclick: () => { s.listStyle = v; saveSettings(); actions.refresh(); } }, label)));
@@ -169,7 +209,7 @@ export function renderMore(view) {
       rowScope.hidden = rowAlarm.hidden = fam;
       rowNum.hidden = !fam;
       note.textContent = fam
-        ? tr('Per chi vive con te: “🏠 A casa” nei giorni liberi, “✈ MXP → FUE → MXP” con gli orari, “🛏 Notte a …” fuori casa. Nessun dato di lavoro.', 'For the people you live with: “🏠 Home” on days off, “✈ MXP → FUE → MXP” with times, “🛏 Night in …” away. No work data.')
+        ? tr('Per chi vive con te: “🏠 A casa” nei giorni liberi, “✈ MXP → FUE → MXP” con gli orari, “🛏 Notte a …” fuori casa. Include rotte, orari e, nelle notti fuori, nome e telefono dell’hotel: condividilo solo con chi vuoi.', 'For the people you live with: “🏠 Home” on days off, “✈ MXP → FUE → MXP” with times, “🛏 Night in …” away. It includes routes, times and, on nights away, the hotel name and phone: share it only with people you choose.')
         : tr('Gli eventi vanno dal check-in al check-out in orario UTC: il Calendario li mostra nell’ora locale del telefono. Nelle note ci sono orari UTC e locali, FT, DT e hotel.', 'Events run from check-in to check-out in UTC: Calendar shows them in the phone’s local time. Notes include UTC and local times, FT, DT and hotel.');
     };
     format.addEventListener('change', sync);
@@ -236,14 +276,14 @@ export function renderMore(view) {
     s.weatherOn ? h('div', { class: 'muted', style: 'font-size:13px' }, wAt ? `${tr('Ultimo aggiornamento', 'Last update')}: ${new Date(wAt).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : tr('Ancora nessun aggiornamento.', 'No update yet.')) : null,
     state.weather?.error ? h('div', { class: 'bad', style: 'font-size:13px' }, state.weather.error) : null,
     s.weatherOn ? h('button', { class: 'btn secondary', style: 'margin-top:8px', onclick: async () => { actions.toast(tr('Aggiorno il meteo…', 'Updating weather…')); await refreshWeather({ force: true }); actions.refresh(); } }, tr('Aggiorna ora', 'Update now')) : null,
-    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Spento di default. Se acceso, l’app chiede a Open-Meteo (gratuito, senza account) la previsione per i luoghi dei tuoi servizi dei prossimi 15 giorni. Nella richiesta ci sono solo le coordinate degli aeroporti e le date: nessun dato del roster. Non sostituisce METAR e TAF.', 'Off by default. When on, the app asks Open-Meteo (free, no account) for the forecast at your duty locations for the next 15 days. The request contains only airport coordinates and dates: no roster data. It does not replace METAR and TAF.'))));
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Spento di default. Se acceso, l’app chiede a Open-Meteo (gratuito, senza account) la previsione per i luoghi dei tuoi servizi dei prossimi 15 giorni. Nella richiesta ci sono coordinate degli aeroporti e date; Open-Meteo vede anche il tuo indirizzo IP e può ricavare luoghi e date dei servizi. Nessun nome, volo o hotel viene inviato. Non sostituisce METAR e TAF.', 'Off by default. When on, the app asks Open-Meteo (free, no account) for the forecast at your duty locations for the next 15 days. The request contains airport coordinates and dates; Open-Meteo also sees your IP address and can infer duty places and dates. No names, flights or hotels are sent. It does not replace METAR and TAF.'))));
 
   // soglia 50 ore in Statistiche (contratto piloti)
   const c50 = h('input', { type: 'checkbox', checked: s.contract50 !== false });
   c50.addEventListener('change', () => { s.contract50 = c50.checked; saveSettings(); });
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Soglia 50 ore', '50-hour threshold')),
     h('label', { class: 'field' }, h('span', {}, tr('Mostra in Statistiche', 'Show in Statistics')), c50),
-    h('p', { class: 'muted', style: 'font-size:13px;margin-top:4px' }, tr('Contratto piloti: quanto manca alle 50 ore del mese (meno 1h40 per ogni giorno di ferie o malattia) e quante ore sono oltre.', 'Pilot contract: how far you are from the month’s 50 hours (minus 1h40 per day of leave or sickness) and how many hours are over.'))));
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:4px' }, tr(s.role === 'cabin' ? 'Soglia 50 ore anche per la cabina (dettagli contratto cabina da confermare): quanto manca' : 'Contratto: quanto manca alle 50 ore del mese (meno 1h40 per ogni giorno di ferie o malattia) e quante ore sono oltre.', 'Pilot contract: how far you are from the month’s 50 hours (minus 1h40 per day of leave or sickness) and how many hours are over.'))));
 
   // soglie scadenze
   const warn = h('input', { type: 'number', min: 1, max: 365, value: s.warn, inputmode: 'numeric' });
@@ -277,18 +317,20 @@ export function renderMore(view) {
   parts.push(h('div', { class: 'card' }, h('h2', {}, 'Backup'),
     h('button', { class: 'btn secondary', disabled: !imports.length, onclick: async () => {
       const list = await allImports();
-      download(`DK3-Roster-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'dk3-roster', version: 1, exportedAt: new Date().toISOString(), imports: list }), 'application/json');
+      download(`DK3-Roster-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(makeBackup(list, state.settings)), 'application/json');
     } }, tr('Salva backup dei dati', 'Save data backup')),
     h('button', { class: 'btn secondary', onclick: () => document.getElementById('restore').click() }, tr('Ripristina da backup', 'Restore from backup')),
-    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Salva un file con i turni importati, utile se cambi telefono. iPhone: “Salva in File” (anche iCloud Drive). Android: finisce in Download (puoi spostarlo su Google Drive). Per ripristinare, scegli quel file. Contiene i tuoi turni: tienilo per te.', 'Saves a file with your imported rosters, handy if you change phone. iPhone: “Save to Files” (iCloud Drive too). Android: it goes to Downloads (you can move it to Google Drive). To restore, pick that file. It contains your roster: keep it to yourself.'))));
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Salva un file con turni, impostazioni e nomi equipaggio locali, utile se cambi telefono. È in chiaro: chi lo apre vede i tuoi turni. iPhone: “Salva in File” (anche iCloud Drive). Android: finisce in Download (puoi spostarlo su Google Drive). Per ripristinare, scegli quel file. Contiene i tuoi turni: tienilo per te.', 'Saves a file with rosters, settings and local crew names, handy if you change phone. It is unencrypted: anyone opening it sees your roster. iPhone: “Save to Files” (iCloud Drive too). Android: it goes to Downloads (you can move it to Google Drive). To restore, pick that file. It contains your roster: keep it to yourself.'))));
 
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Informazioni', 'About')),
     h('div', { class: 'cmp' }, h('span', {}, tr('Versione', 'Version')), h('b', {}, VERSION)),
     h('button', { class: 'btn secondary', style: 'margin-top:10px', onclick: async () => {
       // un solo pulsante: scarica di nuovo tutta l'app dal sito (turni e impostazioni restano)
       try {
-        actions.toast(tr('Aggiorno l’app…', 'Updating the app…'));
-        await forceReload();
+        actions.toast(tr('Controllo aggiornamenti…', 'Checking for updates…'));
+        const result = await checkForUpdate();
+        if (result === 'current') actions.toast(tr('Hai già l’ultima versione', 'You already have the latest version'));
+        else if (result === 'dev' || result === 'unsupported') await forceReload();
       } catch (e) {
         alert(e.message ?? String(e));
       }
@@ -299,9 +341,16 @@ export function renderMore(view) {
 }
 
 export async function restoreBackup(file) {
-  const data = JSON.parse(await file.text());
-  if (data.app !== 'dk3-roster' || !Array.isArray(data.imports)) throw new Error(tr('Questo file non è un backup di DK3 Roster.', 'This file is not a DK3 Roster backup.'));
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { throw new Error(tr('Questo file non è un backup di DK3 Roster.', 'This file is not a DK3 Roster backup.')); }
+  const check = validateBackup(data);
+  if (!check.ok) throw new Error(tr('Backup non valido o danneggiato: non ho toccato i dati attuali.', 'Invalid or damaged backup: current data was not touched.'));
   if (!confirm(tr(`Ripristinare il backup (${data.imports.length} import)? I dati attuali verranno sostituiti.`, `Restore the backup (${data.imports.length} imports)? Current data will be replaced.`))) return false;
   await replaceImports(data.imports.map(({ id, ...rest }) => rest));
+  if (data.settings && typeof data.settings === 'object') {
+    state.settings = { ...state.settings, ...data.settings };
+    saveSettings();
+    setLang(state.settings.lang ?? 'it');
+  }
   return true;
 }

@@ -60,12 +60,17 @@ const EXT = [
 
 // Acclimatazione per fusi diversi (OMA 7.1.4): righe = differenza oraria, colonne = ore dalla presentazione
 const ACCL = [
-  [4, ['B', 'D', 'D', 'D', 'D']],
+  [3.999, ['B', 'D', 'D', 'D', 'D']], // <4 h; Δ=4 h cade nella riga ≤6 (OMA 7.1.4)
   [6, ['B', 'X', 'D', 'D', 'D']],
   [9, ['B', 'X', 'X', 'D', 'D']],
   [12, ['B', 'X', 'X', 'X', 'D']],
 ];
 const acclColumn = (hours) => (hours < 48 ? 0 : hours < 72 ? 1 : hours < 96 ? 2 : hours < 120 ? 3 : 4);
+export function acclimatisationState(diffH, elapsedH) {
+  if (diffH <= 2) return 'local';
+  const r = ACCL.find(([lim]) => diffH <= lim) ?? ACCL.at(-1);
+  return r[1][acclColumn(elapsedH)];
+}
 
 const sectorIndex = (n) => Math.min(Math.max(n, 1) <= 2 ? 0 : n - 2, 8);
 
@@ -95,6 +100,31 @@ export function woclEncroachMin(startMinuteOfDay, fdpMin) {
 }
 // Settori massimi per un FDP esteso (OMA 7.1.7.2): 5 senza WOCL, 4 se la tocca fino a 2 h, 2 oltre
 export const extSectorCap = (woclMin) => (woclMin === 0 ? 5 : woclMin <= 120 ? 4 : 2);
+
+// Stand-by (OMA 7.1.11): minuti di riduzione del massimo FDP.
+// airport: oltre 4 h; other: oltre 6 h (8 h con riposo in volo), con le ore
+// 23:00-07:00 protette escluse dal conteggio se lo stand-by inizia in fascia.
+export function standbyReductionMin(type, elapsedMin, { inflight = false, protectedMin = 0 } = {}) {
+  const counted = Math.max(0, elapsedMin - (type === 'other' ? protectedMin : 0));
+  const threshold = type === 'airport' ? 240 : inflight ? 480 : 360;
+  return Math.max(0, counted - threshold);
+}
+export const standbyDutyFactor = (type) => (type === 'airport' ? 1 : type === 'reserve' ? 0 : 0.25);
+export const standbyMaxMin = (type) => (type === 'airport' ? 600 : type === 'reserve' ? 1440 : 960);
+
+// Reporting ritardato (OMA 7.2.2): massimo FDP secondo ritardo.
+export function delayedReportingBasic(originalBasic, delayedBasic, delayMin) {
+  if (delayMin < 240) return originalBasic;
+  return Math.min(originalBasic ?? Infinity, delayedBasic ?? Infinity);
+}
+
+// Notti locali a base dopo una rotazione con Δfuso ≥4 h (OMA 7.1.14):
+// righe Δ≤6/≤9/≤12, colonne ore da reporting iniziale a rientro <48/72/96/≥96.
+export function postRotationLocalNights(diffH, elapsedH) {
+  if (diffH < 4) return 0;
+  const table = diffH <= 6 ? [2, 2, 3, 3] : diffH <= 9 ? [2, 3, 3, 4] : [2, 3, 4, 5];
+  return table[elapsedH < 48 ? 0 : elapsedH < 72 ? 1 : elapsedH < 96 ? 2 : 3];
+}
 
 // Riposo in volo (equipaggio aumentato), max 3 settori. Classe 2 sul B737, classe 1 sul B787. OMA 7.1.7.3
 export function inflightRestMax(crew, sectors, restClass, longSector) {
@@ -157,14 +187,14 @@ export { fmtHM };
 // ---------------------------------------------------------------- analisi di un servizio
 export const dutyKey = (d) => `${d.startMs}`;
 
-function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null) {
+function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null, opts = {}) {
   const legs = duty.legs.map((l) => l.leg);
   const flights = duty.legs.filter((l) => l.leg.kind === 'flight');
   const ciApt = duty.ci?.airport ?? legs[0]?.dep ?? ctx.base;
   const coApt = duty.co?.airport ?? legs.at(-1)?.arr ?? ctx.base;
   const startMs = duty.ci?.ms ?? duty.startMs;
   const endMs = duty.co?.ms ?? duty.endMs;
-  const out = { key: dutyKey(duty), duty, startMs, endMs, dutyMin: Math.round((endMs - startMs) / MIN), ciApt, coApt, dates: duty.dates, crew, tags: [], notes: [], status: null };
+  const out = { key: dutyKey(duty), duty, startMs, endMs, pickupMs: duty.pickupMs ?? null, dutyMin: Math.round((endMs - startMs) / MIN), ciApt, coApt, dates: duty.dates, crew, tags: [], notes: [], status: null };
 
   // ---- classificazione notte / presto / tardi (ora dell'acclimatazione = base per i fusi vicini)
   const farStart = Math.abs(ctx.offset(startMs, ciApt) - ctx.offset(startMs, ctx.base)) > 2;
@@ -184,7 +214,7 @@ function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null
 
   // ---- FDP: dalla presentazione al block-in dell'ultimo volo
   const fdpEndMs = flights.at(-1).arrMs;
-  const fdpMin = Math.round((fdpEndMs - startMs) / MIN);
+  let fdpMin = Math.round((fdpEndMs - startMs) / MIN);
   const sectors = flights.length;
   const lastLeg = flights.at(-1);
   const firstLeg = flights[0];
@@ -198,18 +228,29 @@ function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null
   // ---- acclimatazione (OMA 7.1.4)
   const diff = Math.abs(ctx.offset(startMs, ciApt) - ctx.offset(startMs, ctx.base));
   const elapsedH = Math.max(0, (startMs - (trip?.startMs ?? startMs)) / HOUR);
-  let state = 'local';
-  if (diff > 2) {
-    const r = ACCL.find(([lim]) => diff <= lim) ?? ACCL.at(-1);
-    state = r[1][acclColumn(elapsedH)];
-  }
+  const state = acclimatisationState(diff, elapsedH);
   const refMin = state === 'B' ? ctx.minuteOfDay(startMs, ctx.base) : ctx.minuteOfDay(startMs, ciApt);
   out.acclimatisation = { state, diffH: Math.round(diff * 10) / 10, elapsedH: Math.round(elapsedH) };
   out.refMinute = refMin;
   out.tzUnknown = !ctx.tzKnown(ciApt);
 
   // ---- limiti
-  const basic = state === 'X' ? unknownFdpMax(sectors) : basicFdpMax(refMin, sectors);
+  let basic = state === 'X' ? unknownFdpMax(sectors) : basicFdpMax(refMin, sectors);
+  // Reporting ritardato dichiarato dall'utente (il PDF non lo riporta): OMA 7.2.2
+  if (opts.delayed?.delayMin > 0) {
+    const originalRef = ctx.minuteOfDay(startMs - opts.delayed.delayMin * MIN, state === 'B' ? ctx.base : ciApt);
+    const originalBasic = state === 'X' ? basic : basicFdpMax(originalRef, sectors);
+    basic = delayedReportingBasic(originalBasic, basic, opts.delayed.delayMin);
+    out.delayedReporting = { delayMin: opts.delayed.delayMin, originalBasic };
+    out.notes.push(tr(`Reporting ritardato di ${fmtHM(opts.delayed.delayMin)}: massimo FDP secondo OMA 7.2.2`, `Delayed reporting by ${fmtHM(opts.delayed.delayMin)}: maximum FDP per OMA 7.2.2`));
+    if (opts.delayed.secondNoticeMs) {
+      const fdpStart = Math.min(startMs, opts.delayed.secondNoticeMs + 60 * MIN);
+      if (fdpStart < startMs) {
+        fdpMin += Math.round((startMs - fdpStart) / MIN); out.fdp.min = fdpMin;
+        out.notes.push(tr('Seconda notifica di ritardo: l’FDP conta da 1 h dopo la notifica (OMA 7.2.2)', 'Second delay notification: FDP counts from 1 h after the notification (OMA 7.2.2)'));
+      }
+    }
+  }
   const wocl = woclEncroachMin(refMin, fdpMin);
   const cap = extSectorCap(wocl);
   let ext = state === 'X' ? null : extFdpMax(refMin, sectors);
@@ -237,8 +278,8 @@ function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null
   out.limitedBy = inflightPilots ? (inflight == null ? 'cabin' : inflightCabin < inflightPilots ? 'cabin' : 'pilots') : null;
   if (inflightPilots && !extFlag) {
     out.notes.push(tr(
-      `Piloti (${crew}, posti classe ${restClass}): ${fmtHM(inflightPilots)} · cabina (riposo ${fmtHM(cabinRest)}${cabinRestAuto ? ', quello che serve per questo FDP' : ''}): ${inflightCabin ? fmtHM(inflightCabin) : 'nessuna estensione'} → ${out.limitedBy === 'cabin' ? 'limita la cabina' : 'limitano i piloti'}`,
-      `Pilots (${crew}, class ${restClass} seats): ${fmtHM(inflightPilots)} · cabin (rest ${fmtHM(cabinRest)}${cabinRestAuto ? ', as needed for this FDP' : ''}): ${inflightCabin ? fmtHM(inflightCabin) : 'no extension'} → ${out.limitedBy === 'cabin' ? 'cabin crew is limiting' : 'pilots are limiting'}`));
+      `Piloti (${crew}, posti classe ${restClass}): ${fmtHM(inflightPilots)} · cabina (riposo ${fmtHM(cabinRest)}${cabinRestAuto ? ', quello che serve per questo FDP: ipotesi ottimistica da verificare' : ''}): ${inflightCabin ? fmtHM(inflightCabin) : 'nessuna estensione'} → ${out.limitedBy === 'cabin' ? 'limita la cabina' : 'limitano i piloti'}`,
+      `Pilots (${crew}, class ${restClass} seats): ${fmtHM(inflightPilots)} · cabin (rest ${fmtHM(cabinRest)}${cabinRestAuto ? ', as needed for this FDP: optimistic assumption to verify' : ''}): ${inflightCabin ? fmtHM(inflightCabin) : 'no extension'} → ${out.limitedBy === 'cabin' ? 'cabin crew is limiting' : 'pilots are limiting'}`));
     out.notes.push(tr('Riposo in volo: max 3 settori, almeno 1:30 consecutive per ciascuno e 2 h per i piloti ai comandi in atterraggio; riposo dopo almeno 14 h', 'In-flight rest: max 3 sectors, at least 1:30 consecutive for each crew member and 2 h for the pilots at the controls for landing; rest afterwards at least 14 h'));
     if (fdpMin > (basic ?? 0)) {
       const need = cabinRestNeeded(fdpMin, restClass);
@@ -258,6 +299,21 @@ function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null
   const discretion = used != null ? (extPlanned ? basic + 120 : used + (inflight ? 180 : 120)) : null;
   out.limits.discretion = discretion;
   out.limits.used = used;
+  // Stand-by immediatamente prima: riduzione del massimo FDP (OMA 7.1.11)
+  if (opts.standbyBefore && used != null) {
+    const sb = opts.standbyBefore;
+    const reduction = standbyReductionMin(sb.type, sb.elapsedMin, { inflight: !!inflight && !extPlanned, protectedMin: sb.protectedMin ?? 0 });
+    out.standbyBefore = { ...sb, reductionMin: reduction };
+    if (reduction > 0) {
+      out.limits.used = Math.max(0, used - reduction);
+      out.notes.push(tr(`Stand-by ${sb.type === 'airport' ? 'aeroportuale' : 'non aeroportuale'} prima del servizio: massimo FDP ridotto di ${fmtHM(reduction)} (OMA 7.1.11)`, `${sb.type === 'airport' ? 'Airport' : 'Other'} standby before the duty: maximum FDP reduced by ${fmtHM(reduction)} (OMA 7.1.11)`));
+    }
+    if (sb.type === 'airport' && !inflight && sb.elapsedMin + fdpMin > 960) {
+      out.notes.push(tr(`Stand-by aeroportuale + FDP ${fmtHM(sb.elapsedMin + fdpMin)}: tetto 16 h (OMA 7.1.11.1)`, `Airport standby + FDP ${fmtHM(sb.elapsedMin + fdpMin)}: 16 h cap (OMA 7.1.11.1)`));
+      out.airportStandbyCapExceeded = true;
+    }
+  }
+  const usedLimit = out.limits.used;
   if (extPlanned) {
     out.extPlanned = true;
     out.notes.push(
@@ -273,8 +329,8 @@ function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null
   if (crew >= 3 && sectors > 3) out.notes.push(tr('Riposo in volo: max 3 settori', 'In-flight rest: max 3 sectors'));
 
   if (used == null) return out;
-  if (fdpMin <= used) {
-    out.gapMin = used - fdpMin;
+  if (fdpMin <= usedLimit) {
+    out.gapMin = usedLimit - fdpMin;
     out.status = out.gapMin <= WARN_MARGIN_MIN ? 'warn' : 'ok';
     out.limitKind = extPlanned && !(inflight && used === inflight) ? 'ext' : inflight && used === inflight && inflight > (basic ?? 0) ? 'inflight' : 'basic';
     out.usedInflight = out.limitKind === 'inflight' && fdpMin > (basic ?? 0); // serve davvero il riposo in volo
@@ -285,7 +341,7 @@ function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null
     out.limitKind = 'ext';
     out.notes.push(tr('Oltre il max base: serve Extension pianificata, con remark “Ext” nel roster', 'Beyond the basic max: a planned Extension is needed, with the “Ext” remark in the roster'));
   } else {
-    out.gapMin = used - fdpMin;
+    out.gapMin = usedLimit - fdpMin;
     out.status = 'over';
     out.limitKind = extPlanned ? 'ext' : 'basic';
     if (discretion != null && fdpMin <= discretion) out.notes.push(tr('Entro la Cpt Discretion', 'Within Cpt Discretion'));
@@ -308,8 +364,20 @@ function restBetween(prev, next, ctx) {
     need = Math.max(need, 840);
     why.push(tr('fuso ≥4 h: 14 h', 'time difference ≥4 h: 14 h'));
   }
-  // riposo in volo usato: 14 h
-  if (prev.usedInflight && !atBase) need = Math.max(need, 840);
+  // riposo in volo usato: almeno duty precedente o 14 h, ovunque (OMA 7.1.7.3/7.1.14)
+  if (prev.usedInflight) {
+    need = Math.max(need, 840);
+    why.push(tr('dopo riposo in volo: max(duty precedente, 14 h)', 'after in-flight rest: max(preceding duty, 14 h)'));
+  }
+  // travelling hotel-aeroporto oltre 30 min: riposo +2× eccedenza (OMA 7.1.14).
+  // Stimato da pickup a presentazione del servizio successivo, fuori base.
+  if (!atBase && next.pickupMs && next.startMs > next.pickupMs) {
+    const travel = Math.round((next.startMs - next.pickupMs) / MIN);
+    if (travel > 30) {
+      need += 2 * (travel - 30);
+      why.push(tr(`travelling stimato ${travel} min (>30): riposo +${2 * (travel - 30)} min`, `estimated travelling ${travel} min (>30): rest +${2 * (travel - 30)} min`));
+    }
+  }
   // fine tardi / notte seguita da inizio presto a base: serve 1 notte locale
   let localNightNeeded = atBase && (prev.tags.includes('tardi') || prev.tags.includes('notte')) && next.tags.includes('presto');
   let hasNight = true;
@@ -342,7 +410,10 @@ function applyExtensionRest(rests, duties) {
     const more = extra(r, best.opt);
     r.needMin += more;
     r.extraMin = more;
-    r.why.push(tr(`Extension: riposo +${more / 60} h`, `Extension: rest +${more / 60} h`));
+    // L'opzione (+2/+2 o +4 dopo) è pianificata dall'azienda e il PDF non la
+    // dice: qui si mostra quella compatibile, ma va verificata, non assunta.
+    r.extensionOptionUnknown = true;
+    r.why.push(tr(`Extension: riposo +${more / 60} h (opzione pianificata da verificare: +2/+2 oppure +4 h dopo)`, `Extension: rest +${more / 60} h (planned option to verify: +2/+2 or +4 h after)`));
     r.status = r.restMin < r.needMin || !r.hasNight ? 'over' : r.restMin - r.needMin < 60 ? 'warn' : 'ok';
   }
 }
@@ -353,7 +424,7 @@ function countLocalNights(fromMs, toMs, ctx) {
   const off = ctx.offset(fromMs, ctx.base) * HOUR;
   const startDay = Math.floor((fromMs + off) / 86400000) - 1;
   let n = 0;
-  for (let d = startDay; d <= startDay + 30; d++) {
+  for (let d = startDay; d * 86400000 - off < toMs; d++) {
     const a = d * 86400000 + 22 * HOUR - off;
     const overlap = Math.min(a + 10 * HOUR, toMs) - Math.max(a, fromMs);
     if (overlap >= 8 * HOUR) n++;
@@ -363,7 +434,7 @@ function countLocalNights(fromMs, toMs, ctx) {
 const containsLocalNight = (fromMs, toMs, ctx) => countLocalNights(fromMs, toMs, ctx) >= 1;
 
 // ---------------------------------------------------------------- intervalli occupati (duty, stand-by, reserve)
-function busyIntervals(days, duties, ctx) {
+function busyIntervals(days, duties, ctx, standbyDefault = 'other') {
   const out = duties.map((d) => ({ from: d.startMs, to: d.endMs, kind: 'duty' }));
   for (const day of days) {
     if (day.kind !== 'standby') continue;
@@ -374,12 +445,12 @@ function busyIntervals(days, duties, ctx) {
       const from = base + (h1 * 60 + m1) * MIN;
       let to = base + (h2 * 60 + m2) * MIN;
       if (to < from) to += 86400000;
-      out.push({ from, to, kind: 'standby', date: day.date });
+      out.push({ from, to, kind: 'standby', date: day.date, standbyType: day.standbyType ?? standbyDefault });
     } else {
       // reserve: tutto il giorno locale
       const off = ctx.offset(Date.parse(day.date + 'T12:00:00Z'), ctx.base) * HOUR;
       const from = Date.parse(day.date + 'T00:00:00Z') - off;
-      out.push({ from, to: from + 86400000, kind: 'reserve', date: day.date });
+      out.push({ from, to: from + 86400000, kind: 'reserve', date: day.date, standbyType: 'reserve' });
     }
   }
   return out.sort((a, b) => a.from - b.from);
@@ -392,7 +463,7 @@ function dutyInWindow(busy, fromMs, toMs) {
     if (b.kind === 'reserve') continue; // la reserve non conta come duty
     const a = Math.max(b.from, fromMs);
     const z = Math.min(b.to, toMs);
-    if (z > a) total += ((z - a) / MIN) * (b.kind === 'standby' ? 0.25 : 1);
+    if (z > a) total += ((z - a) / MIN) * (b.kind === 'standby' ? standbyDutyFactor(b.standbyType) : 1);
   }
   return Math.round(total);
 }
@@ -409,7 +480,7 @@ function pdfPilots(duty) {
 // days: tutti i giorni (ordinati). options: { base, airports, crewByDuty: {key: 2|3|4}, cabinRestByDuty: {key: minuti} }
 // Se l'utente non ha scelto i piloti, si usa il numero di piloti in cabina di pilotaggio indicato nel PDF.
 export function analyze(days, options) {
-  const { base = 'MXP', airports = {}, crewByDuty = {}, cabinRestByDuty = {}, hubs = [] } = options;
+  const { base = 'MXP', airports = {}, crewByDuty = {}, cabinRestByDuty = {}, hubs = [], role = null, standbyDefault = 'other', delayedByDuty = {} } = options;
   const ctx = makeCtx(base, airports);
   ctx.hubs = new Set([base, ...hubs]); // home base e hub della compagnia (OMA 7.2.1: discrezione da evitare)
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
@@ -417,12 +488,40 @@ export function analyze(days, options) {
   const tripOf = new Map();
   for (const tr of trips) for (const d of tr.duties) tripOf.set(d, tr);
   const extDates = new Set(sorted.filter((d) => d.flags?.includes('E_FDP')).map((d) => d.date));
-  const duties = buildDuties(sorted).map((d) => {
+  const rawDuties = buildDuties(sorted);
+  const standbyWindows = [];
+  for (const day of sorted) {
+    if (day.kind !== 'standby' || !day.window) continue;
+    const b0 = Date.parse((day.utcBase ?? day.date) + 'T00:00:00Z');
+    const toMs = (hhmm) => b0 + (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2))) * MIN;
+    const startMs = toMs(day.window.start);
+    let endMs = toMs(day.window.end);
+    if (endMs < startMs) endMs += 86400000;
+    standbyWindows.push({ startMs, endMs, type: day.standbyType ?? standbyDefault, airport: day.airport ?? base, date: day.date });
+  }
+  const protectedMin = (sb, reportMs) => {
+    // ore 23:00-07:00 locali escluse se lo stand-by inizia in fascia (OMA 7.1.11)
+    const startLocal = ctx.minuteOfDay(sb.startMs, sb.airport);
+    if (!(startLocal >= 1380 || startLocal < 420)) return 0;
+    let n = 0;
+    for (let ms = sb.startMs; ms < reportMs; ms += MIN) {
+      const m = ctx.minuteOfDay(ms, sb.airport);
+      if (m >= 1380 || m < 420) n++;
+    }
+    return n;
+  };
+  const standbyBeforeFor = (dutyStart) => {
+    const sb = standbyWindows.filter((x) => x.startMs <= dutyStart && dutyStart <= x.endMs + 90 * MIN).sort((a, b) => b.startMs - a.startMs)[0];
+    if (!sb) return null;
+    const report = Math.min(dutyStart, sb.endMs);
+    return { type: sb.type, elapsedMin: Math.round((report - sb.startMs) / MIN), protectedMin: protectedMin(sb, report), date: sb.date };
+  };
+  const duties = rawDuties.map((d) => {
     const extFlag = d.dates.some((x) => extDates.has(x));
     const key = dutyKey(d);
     const fromPdf = pdfPilots(d);
     const crew = extFlag ? 2 : crewByDuty[key] ?? fromPdf ?? 2;
-    const res = analyzeDuty(d, tripOf.get(d), ctx, crew, extFlag, cabinRestByDuty[key] ?? null);
+    const res = analyzeDuty(d, tripOf.get(d), ctx, crew, extFlag, cabinRestByDuty[key] ?? null, { standbyBefore: standbyBeforeFor(d.ci?.ms ?? d.startMs), delayed: delayedByDuty[key] ?? null, role });
     res.crewFromPdf = !extFlag && crewByDuty[key] == null && fromPdf != null;
     res.crewPdf = fromPdf;
     return res;
@@ -451,7 +550,7 @@ export function analyze(days, options) {
     const startMs = toMs(day.window.start);
     let endMs = toMs(day.window.end);
     if (endMs < startMs) endMs += 86400000;
-    standbyItems.push({ standby: true, startMs, endMs, dutyMin: 0, ciApt: day.airport ?? base, coApt: day.airport ?? base, tags: [], dates: [day.date] });
+    standbyItems.push({ standby: true, standbyType: day.standbyType ?? standbyDefault, startMs, endMs, dutyMin: 0, ciApt: day.airport ?? base, coApt: day.airport ?? base, tags: [], dates: [day.date] });
   }
   const timeline = [...duties, ...standbyItems].sort((a, b) => a.startMs - b.startMs);
   const rests = [];
@@ -467,6 +566,30 @@ export function analyze(days, options) {
     rests.push(r);
   }
   applyExtensionRest(rests, duties);
+  // Notti locali dopo rotazioni con Δfuso ≥4 h e transizioni est/ovest.
+  let lastFarDirection = null;
+  for (const r of rests) {
+    const prev = duties.find((d) => d.key === r.prevKey);
+    const next = duties.find((d) => d.key === r.nextKey);
+    if (!prev || !next || !r.atBase) continue;
+    const diff = Math.abs(ctx.offset(prev.startMs, prev.ciApt) - ctx.offset(prev.endMs, prev.coApt));
+    const maxDiff = Math.max(diff, prev.acclimatisation?.diffH ?? 0);
+    if (maxDiff >= 4) {
+      const needNights = postRotationLocalNights(maxDiff, Math.max(0, (prev.endMs - prev.startMs) / HOUR));
+      const nights = countLocalNights(r.fromMs, r.toMs, ctx);
+      r.localNights = { have: nights, need: needNights };
+      if (nights < needNights) {
+        r.status = 'over';
+        r.why.push(tr(`dopo rotazione Δfuso ${maxDiff} h: servono ${needNights} notti locali a base, ce ne sono ${nights}`, `after a rotation with ${maxDiff} h time difference: ${needNights} local nights at base needed, ${nights} available`));
+      }
+      const direction = ctx.offset(prev.endMs, prev.coApt) > ctx.offset(prev.startMs, prev.ciApt) ? 'east' : 'west';
+      if (lastFarDirection && lastFarDirection !== direction && nights < 3) {
+        r.status = 'over';
+        r.why.push(tr('transizione est/ovest: almeno 3 notti locali a base tra rotazioni alternate', 'east/west transition: at least 3 local nights at base between alternating rotations'));
+      }
+      lastFarDirection = direction;
+    }
+  }
   for (const r of rests) {
     if (r.status === 'over') add('bad', isoDate(r.toMs), tr(`Riposo ${fmtHM(r.restMin)} sotto il minimo ${fmtHM(r.needMin)} (${r.why.join('; ')})${r.hasNight ? '' : ' — manca la notte locale'}`, `Rest ${fmtHM(r.restMin)} below the minimum ${fmtHM(r.needMin)} (${r.why.join('; ')})${r.hasNight ? '' : ' — local night missing'}`));
     else if (r.status === 'warn') add('warn', isoDate(r.toMs), tr(`Riposo ${fmtHM(r.restMin)} appena sopra il minimo ${fmtHM(r.needMin)}`, `Rest ${fmtHM(r.restMin)} just above the minimum ${fmtHM(r.needMin)}`));
@@ -479,13 +602,23 @@ export function analyze(days, options) {
     if (inWeek.length > 2) add('bad', isoDate(d.startMs), tr(`${inWeek.length} Extension FDP in 7 giorni: massimo 2`, `${inWeek.length} FDP Extensions in 7 days: maximum 2`));
   });
 
-  const busy = busyIntervals(sorted, duties, ctx);
+  for (const d of duties) if (d.airportStandbyCapExceeded) add('bad', isoDate(d.startMs), tr('Stand-by aeroportuale + FDP oltre 16 h (OMA 7.1.11.1)', 'Airport standby + FDP over 16 h (OMA 7.1.11.1)'));
+  // night duty consecutive: max 4 settori per servizio (OMA cap. 7)
+  let nightRun = 0;
+  for (const d of [...duties].sort((a, b) => a.startMs - b.startMs)) {
+    nightRun = d.tags.includes('notte') ? nightRun + 1 : 0;
+    if (nightRun >= 2 && (d.fdp?.sectors ?? 0) > 4) add('bad', isoDate(d.startMs), tr(`Servizio notte consecutivo con ${d.fdp.sectors} settori: massimo 4`, `Consecutive night duty with ${d.fdp.sectors} sectors: maximum 4`));
+  }
+  // FDP >6 h: opportunità pasto come promemoria, non violazione
+  for (const d of duties) if ((d.fdp?.min ?? 0) > 360) d.notes.push(tr('FDP oltre 6 h: opportunità pasto nelle finestre 05-09, 12-15, 19-23', 'FDP over 6 h: meal opportunity in 05-09, 12-15, 19-23 windows'));
+
+  const busy = busyIntervals(sorted, duties, ctx, standbyDefault);
 
   // stand-by e reserve
   let reserveRun = 0;
   let prevReserve = null;
   for (const b of busy) {
-    if (b.kind === 'standby' && (b.to - b.from) / HOUR > 16) add('bad', b.date, tr(`Stand-by di ${fmtHM(Math.round((b.to - b.from) / MIN))}: massimo 16 h`, `Standby of ${fmtHM(Math.round((b.to - b.from) / MIN))}: maximum 16 h`));
+    if (b.kind === 'standby' && (b.to - b.from) / MIN > standbyMaxMin(b.standbyType)) add('bad', b.date, tr(`Stand-by ${b.standbyType === 'airport' ? 'aeroportuale' : 'non aeroportuale'} di ${fmtHM(Math.round((b.to - b.from) / MIN))}: massimo ${standbyMaxMin(b.standbyType) / 60} h`, `${b.standbyType === 'airport' ? 'Airport' : 'Other'} standby of ${fmtHM(Math.round((b.to - b.from) / MIN))}: maximum ${standbyMaxMin(b.standbyType) / 60} h`));
     if (b.kind === 'reserve') {
       reserveRun = prevReserve && b.date === addDay(prevReserve) ? reserveRun + 1 : 1;
       prevReserve = b.date;
@@ -510,6 +643,18 @@ export function analyze(days, options) {
   peak(7, 'duty7', LIMITS.duty7, tr('in 7 giorni', 'in 7 days'));
   peak(14, 'duty14', LIMITS.duty14, tr('in 14 giorni', 'in 14 days'));
   peak(28, 'duty28', LIMITS.duty28, tr('in 28 giorni', 'in 28 days'));
+  // Limiti annuali (OMA 7.1.5): duty anno solare, FT anno e 12 mesi.
+  const years = [...new Set(sorted.map((d) => d.date.slice(0, 4)))];
+  const annual = {};
+  for (const y of years) {
+    const from = Date.parse(`${y}-01-01T00:00:00Z`);
+    const to = Date.parse(`${Number(y) + 1}-01-01T00:00:00Z`);
+    const dutyYear = dutyInWindow(busy, from, to);
+    const covered = new Set(sorted.filter((d) => d.date.startsWith(y)).map((d) => d.date)).size;
+    annual[y] = { dutyMin: dutyYear, coveredDays: covered, complete: covered >= 365 };
+    if (dutyYear > LIMITS.dutyYear) add('bad', `${y}-12-31`, tr(`Duty ${y}: ${fmtHM(dutyYear)} sopra 2000 h/anno`, `Duty ${y}: ${fmtHM(dutyYear)} above 2000 h/year`));
+  }
+  cumulative.annual = annual;
 
   // giorni liberi da servizio, stand-by e reserve (giorno locale di base)
   const freeByMonth = {};

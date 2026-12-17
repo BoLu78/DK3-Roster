@@ -1,7 +1,7 @@
 // Scadenze Recurrent Training / Checks.
 import { h, fmtDayShort, todayIso } from './util.js';
 import { state } from './state.js';
-import { evaluateRecurrent } from '../src/recurrent.js';
+import { evaluateRecurrent, recurrentForRole } from '../src/recurrent.js';
 import { tr } from '../src/i18n.js';
 
 const STATUS_TXT = () => ({ expired: tr('Scaduto', 'Expired'), critical: tr('Urgente', 'Urgent'), warning: tr('In scadenza', 'Due soon'), ok: tr('Valido', 'Valid') });
@@ -11,7 +11,7 @@ export function thresholds() {
 }
 
 export function evaluated() {
-  return evaluateRecurrent(state.data.recurrent, todayIso(), thresholds());
+  return evaluateRecurrent(recurrentForRole(state.data.recurrent, state.settings.role), todayIso(), thresholds());
 }
 
 // flotte che compaiono nei voli dei turni importati (es. B737, B787)
@@ -78,5 +78,6 @@ export function renderRecurrent(view) {
     parts.push(h('div', { class: 'card' }, h('details', {}, h('summary', { class: 'muted', style: 'cursor:pointer;font-weight:600' }, `${fleet} (${list.length}) — ${tr('non contate negli avvisi', 'not counted in alerts')}`), h('div', { style: 'margin-top:8px' }, list.map(row)),
       h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Non hai voli su questa flotta nei turni importati. Puoi farle contare da Altro → Avvisi scadenze.', 'You have no flights on this fleet in the imported rosters. You can count them in More → Expiry alerts.')))));
   }
+  parts.push(h('p', { class: 'muted', style: 'font-size:12px' }, tr('Scadenze lette dal PDF e filtrate per ruolo: verifica sempre con i documenti ufficiali.', 'Expiries read from the PDF and filtered by role: always check against official documents.')));
   view.replaceChildren(...parts);
 }

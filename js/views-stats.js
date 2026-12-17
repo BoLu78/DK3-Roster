@@ -1,7 +1,8 @@
 // Statistiche FT / DT e confronto con i totali stampati nel PDF.
 import { h, fmtMonth, mmToHm, todayIso, fmtDayShort, daysInMonth } from './util.js';
 import { state, saveSettings, monthDays, monthKeys } from './state.js';
-import { monthSummary, rolling, LIMITS } from '../src/stats.js';
+import { monthSummary, rolling, LIMITS, annualSummary, contractualRest, vacationBalance } from '../src/stats.js';
+import { isSickDay, isInjuryDay, isVacationDay } from '../src/contract.js';
 import { checkTotals } from '../src/parser.js';
 import { fmtHM as hmm } from '../src/ftl.js';
 import { actions } from './state.js';
@@ -75,6 +76,7 @@ function contractCard(key, days, today, view) {
   };
   const absentTxt = [c.vacation ? tr(`${c.vacation} gg ferie`, `${c.vacation} d leave`) : null, c.sickPdf + c.extraSick ? tr(`${c.sickPdf + c.extraSick} gg malattia`, `${c.sickPdf + c.extraSick} d sick`) : null].filter(Boolean).join(' + ');
   return h('div', { class: 'card' }, h('h2', {}, tr('Soglia 50 ore (contratto)', '50-hour threshold (contract)')),
+    state.settings.role === 'cabin' ? h('p', { class: 'muted', style: 'font-size:12px' }, tr('Soglia 50 ore anche per gli assistenti; dettagli del contratto cabina (ferie/malattia, DH, giro macchina) da confermare.', 'The 50-hour threshold also applies to cabin crew; cabin contract details (leave/sickness, DH, return ferries) still need confirmation.')) : null,
     h('div', { class: 'row spread' },
       h('div', {}, h('div', { class: 'big-num', style: over ? 'color:var(--ok)' : '' }, over ? `+${mmToHm(c.diffMin)}` : mmToHm(-c.diffMin)),
         h('small', {}, over ? tr('ore oltre la soglia (pagate a parte)', 'hours over the threshold (paid extra)') : c.diffMin === 0 ? tr('esattamente sulla soglia', 'exactly on the threshold') : tr('mancano per arrivare alla soglia', 'left to reach the threshold'))),
@@ -83,11 +85,13 @@ function contractCard(key, days, today, view) {
     h('div', { style: 'margin:10px 0' }, h('div', { class: 'row spread' }, h('span', {}, tr('Ore che contano nel mese', 'Hours that count this month'), h('small', { class: 'muted', style: 'display:block;font-size:12px' }, [`${tr('volo', 'flight')} ${mmToHm(c.flightMin)}`, c.simMin ? `${tr('simulatore', 'simulator')} ${mmToHm(c.simMin)}` : null, c.giroMin ? `${tr('giri macchina', 'return ferries')} ${mmToHm(c.giroMin)}` : null].filter(Boolean).join(' + '))), h('span', {}, h('b', {}, mmToHm(c.ftMin)), h('span', { class: 'muted' }, ` / ${mmToHm(c.targetMin)}`)))),
     c.doneMin != null ? h('div', { class: 'cmp' }, h('span', {}, tr('Già volate fino a oggi', 'Already flown up to today')), h('b', {}, mmToHm(c.doneMin))) : null,
     c.giro.length ? h('div', { class: 'cmp' }, h('span', {}, tr(`Giri macchina (${c.giro.length}) · contano come volate`, `Return ferries (${c.giro.length}) · count as flown`)), h('b', {}, mmToHm(c.giroMin))) : null,
+    c.reinforced?.length ? h('div', { class: 'cmp' }, h('span', {}, tr(`DH reinforced (${c.reinforced.length}) · tariffa piena, fuori soglia`, `Reinforced DH (${c.reinforced.length}) · full rate, outside threshold`)), h('b', {}, mmToHm(c.reinforcedMin))) : null,
+    c.injuryPdf ? h('div', { class: 'cmp' }, h('span', {}, tr('Giorni infortunio nel PDF (soglia non ridotta)', 'Injury days in the PDF (threshold not reduced)')), h('b', {}, String(c.injuryPdf))) : null,
     c.positioning.length ? h('div', { class: 'cmp' }, h('span', {}, tr(`Posizionamenti DH (${c.positioning.length}) · fuori soglia`, `DH positioning (${c.positioning.length}) · outside threshold`)), h('span', {}, h('b', {}, mmToHm(c.posMin)), h('span', { class: 'muted' }, tr(` → valgono ${mmToHm(c.posPaidMin)}`, ` → worth ${mmToHm(c.posPaidMin)}`)))) : null,
     h('div', { class: 'cmp' }, h('span', {}, tr('Ferie e malattia nel mese', 'Leave and sick days this month')), h('b', {}, absentTxt || '0')),
     h('div', { class: 'cmp' }, h('span', {}, tr('Malattia non presente nel PDF', 'Sick days not in the PDF')),
       h('span', { class: 'stepper' }, h('button', { class: 'btn secondary small', disabled: !c.extraSick, onclick: () => setSick(c.extraSick - 1) }, '−'), h('b', { style: 'margin:0 10px' }, String(c.extraSick)), h('button', { class: 'btn secondary small', onclick: () => setSick(c.extraSick + 1) }, '+'))),
-    h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Come da contratto: ore di volo schedulate, simulatore compreso. I giri macchina (DH Neos dall’aeroporto di arrivo alla base) contano come ore volate; gli altri DH valgono al 50%, sono pagati a parte e non contano per la soglia; i trasferimenti a terra non contano. La soglia di 50 h scende di 1h40 per ogni giorno di ferie o malattia del mese.', 'As per contract: scheduled flight hours, simulator included. Return ferries (Neos DH from the arrival airport to base) count as flown hours; other DH count at 50%, are paid separately and do not count for the threshold; ground transfers do not count. The 50 h threshold drops by 1h40 for each day of leave or sickness in the month.')));
+    h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Come da contratto: ore di volo schedulate, simulatore compreso. I giri macchina (DH Neos dall’aeroporto di arrivo alla base) contano come ore volate; gli altri DH valgono al 50%, sono pagati a parte e non contano per la soglia; i trasferimenti a terra non contano. La soglia di 50 h scende di 1h40 per ogni giorno di ferie o malattia del mese. I DH reinforced sono a tariffa piena; il contratto non chiarisce se contano per la soglia, quindi qui restano fuori. Il giro macchina è riconosciuto dai dati del PDF senza matricola aeromobile: verifica i casi dubbi.', 'As per contract: scheduled flight hours, simulator included. Return ferries (Neos DH from the arrival airport to base) count as flown hours; other DH count at 50%, are paid separately and do not count for the threshold; ground transfers do not count. The 50 h threshold drops by 1h40 for each day of leave or sickness in the month. Reinforced DH are at full rate; the contract does not say whether they count for the threshold, so they stay out here. Return ferries are recognised from PDF data without the aircraft registration: check doubtful cases.')));
 }
 
 // Riepilogo FTL: i problemi "da correggere" si vedono sempre; quelli "da osservare" si possono
@@ -134,8 +138,19 @@ export function renderStats(view) {
     parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Controllo FTL (OMA-A cap. 7)', 'FTL check (OM-A ch. 7)')),
       ftlSummary(mine, view),
       free ? h('div', { class: 'cmp' }, h('span', {}, tr('Giorni liberi (minimo 7 al mese)', 'Days off (minimum 7 per month)')), h('b', { class: free.free >= 7 ? 'ok' : 'bad' }, `${free.free}`)) : null,
+      (() => {
+        const absences = days.filter((d) => isVacationDay(d) || isSickDay(d) || isInjuryDay(d)).length;
+        const rest = contractualRest(days, absences);
+        const annual = annualSummary([...state.data.days.values()], Number(key.slice(0, 4)));
+        const vac = vacationBalance([...state.data.days.values()], Number(key.slice(0, 4)), state.settings.seniorityYears ?? null);
+        return [
+          h('div', { class: 'cmp' }, h('span', {}, tr(`Riposi contrattuali: spettanti ${rest.due} (10 meno ${rest.absorbed} assorbiti), minimo 7`, `Contractual days off: ${rest.due} due (10 minus ${rest.absorbed} absorbed), minimum 7`)), h('b', { class: rest.belowMin ? 'bad' : rest.short ? '' : 'ok' }, `${rest.free}`)),
+          h('div', { class: 'cmp' }, h('span', {}, tr(`Anno ${annual.year}: FT ${mmToHm(annual.ft)} / 900 h · FT 12 mesi ${mmToHm(annual.ft12m)} / 1000 h · giorni liberi ${annual.freeDays} / 96${annual.complete ? '' : ' (dati parziali)'}`, `Year ${annual.year}: FT ${mmToHm(annual.ft)} / 900 h · FT 12 months ${mmToHm(annual.ft12m)} / 1000 h · days off ${annual.freeDays} / 96${annual.complete ? '' : ' (partial data)'}`)), h('b', { class: annual.ft > LIMITS.ftYear || annual.ft12m > LIMITS.ft12m ? 'bad' : '' }, annual.complete ? '✓' : tr('parziale', 'partial'))),
+          h('div', { class: 'cmp' }, h('span', {}, tr(`Ferie ${annual.year}: usate ${vac.used} su ${vac.entitlement}, restano ${vac.remaining}${vac.seniorityKnown ? '' : ' (anzianità non dichiarata: 34 gg)'}`, `Leave ${annual.year}: ${vac.used} used of ${vac.entitlement}, ${vac.remaining} left${vac.seniorityKnown ? '' : ' (seniority not set: 34 days)'}`)), h('b', {}, String(vac.remaining))),
+        ];
+      })(),
       h('div', { style: 'margin-top:10px' }, peak('duty7', tr('Duty 7 giorni (picco)', 'Duty 7 days (peak)')), peak('duty14', tr('Duty 14 giorni (picco)', 'Duty 14 days (peak)')), peak('duty28', tr('Duty 28 giorni (picco)', 'Duty 28 days (peak)'))),
-      h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Il duty è dal check-in al check-out (stand-by al 25%, reserve esclusa). Il controllo copre i PDF importati e non sostituisce il manuale.', 'Duty runs from check-in to check-out (standby at 25%, reserve excluded). The check covers the imported PDFs and does not replace the manual.'))));
+      h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Il duty è dal check-in al check-out (stand-by non aeroportuale al 25%, aeroportuale al 100%, reserve esclusa). I limiti annuali valgono solo con PDF completi: se mancano mesi, sono parziali. Il controllo copre i PDF importati e non sostituisce il manuale.', 'Duty runs from check-in to check-out (other standby at 25%, airport standby at 100%, reserve excluded). Annual limits need complete PDFs: with missing months they are partial. The check covers the imported PDFs and does not replace the manual.'))));
   }
   parts.push(h('div', { class: 'card' }, h('h2', {}, `${tr('Mese', 'Month')} · ${fmtMonth(key)}`),
     h('div', { class: 'row spread' },
