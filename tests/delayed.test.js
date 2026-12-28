@@ -55,7 +55,7 @@ test('preavviso oltre 10 h: roster change; 10 h esatte no', () => {
   assert.equal(run(at('00:00'), at('12:00')).kind, 'delayed');
   const r = run(at('23:59', 4), at('15:00'));
   assert.equal(r.kind, 'roster');
-  assert.equal(r.maxMin, m(12));
+  assert.equal(r.latestMs, undefined); // nessun calcolo: vale il turno nuovo
 });
 
 test('seconda modifica: 1 h dopo il secondo avviso o al primo check-in ritardato', () => {

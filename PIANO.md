@@ -294,6 +294,8 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
   spesso, richiesta utente). Accesa, l'utente scrive l'ora dell'avviso e il
   nuovo check-in: l'app mostra l'ora entro cui finire, inizio FDP, massimo e margine
   (OMA 7.2.2, regole in `src/delayed.js`, riquadro in `js/delay-card.js`).
+- Avviso oltre 10 ore prima = roster change: nessun calcolo, solo l'invito a importare il PDF
+  nuovo (richiesta utente).
 - Preavviso minimo in un solo punto: `NOTICE_MIN` (90 minuti).
 - Tolto da `src/ftl.js` il vecchio calcolo `delayed`, mai collegato all'app e con la
   seconda notifica contata male. Senza ritardi inseriti i risultati sono identici a prima.

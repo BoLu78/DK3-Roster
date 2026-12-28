@@ -3,7 +3,7 @@
 // I limiti di FDP restano quelli di src/ftl.js, qui si decide solo da quando parte l'FDP e quale massimo vale.
 
 export const NOTICE_MIN = 90; // preavviso minimo prima del check-in: se l'OMA cambia, si cambia solo qui
-const ROSTER_CHANGE_MIN = 600; // preavviso oltre 10 h: è un roster change
+const ROSTER_CHANGE_MIN = 600; // preavviso oltre 10 h: è un roster change, qui non si calcola
 const LONG_DELAY_MIN = 240; // ritardo di 4 h o più: vale il massimo più restrittivo
 const REST_DELAY_MIN = 600; // ritardo di 10 h o più senza altri disturbi: conta come riposo
 const MIN = 60000;
@@ -15,9 +15,9 @@ const minutes = (a, b) => Math.round((b - a) / MIN);
 // Ritorna { error } se gli orari non sono coerenti, null se mancano, altrimenti la regola:
 //   kind: 'after'     avviso dopo il check-in: non è delayed reporting
 //         'unchanged' preavviso sotto il minimo: il check-in non cambia
-//         'roster'    preavviso oltre 10 h: roster change
+//         'roster'    preavviso oltre 10 h: roster change, nessun calcolo (vale il turno nuovo)
 //         'delayed'   delayed reporting
-//   maxRule: 'original' | 'limiting' | 'new' -> su quale check-in si calcola il massimo
+//   maxRule: 'original' | 'limiting' -> su quale check-in si calcola il massimo
 export function delayRule({ origMs, noticeMs, newMs, notice2Ms = null, new2Ms = null }) {
   if (origMs == null || noticeMs == null || newMs == null) return null;
   if (newMs <= origMs) return { error: 'new' };
@@ -25,7 +25,7 @@ export function delayRule({ origMs, noticeMs, newMs, notice2Ms = null, new2Ms = 
   const first = { leadMin, delayMin: minutes(origMs, newMs), finalMs: newMs, second: false, restIfUndisturbed: false };
   if (leadMin <= 0) return { ...first, kind: 'after', fdpStartMs: origMs, maxRule: 'original' };
   if (leadMin < NOTICE_MIN) return { ...first, kind: 'unchanged', fdpStartMs: origMs, maxRule: 'original' };
-  if (leadMin > ROSTER_CHANGE_MIN) return { ...first, kind: 'roster', fdpStartMs: newMs, maxRule: 'new' };
+  if (leadMin > ROSTER_CHANGE_MIN) return { ...first, kind: 'roster' };
   const second = notice2Ms != null && new2Ms != null;
   if (second && notice2Ms < noticeMs) return { error: 'notice2' };
   if (second && new2Ms <= origMs) return { error: 'new2' };
@@ -45,7 +45,7 @@ export function delayRule({ origMs, noticeMs, newMs, notice2Ms = null, new2Ms = 
 // riporta già gli orari ritardati, i voli non si spostano una seconda volta.
 export function evaluateDelay(duty, input) {
   const rule = delayRule(input);
-  if (!rule || rule.error) return rule;
+  if (!rule || rule.error || rule.kind === 'roster') return rule;
   const { fdp } = duty;
   const moved = input.depMs != null && input.depMs !== fdp.firstDepMs;
   const shiftMs = moved ? 0 : Math.max(0, rule.finalMs - fdp.startMs);
@@ -53,7 +53,7 @@ export function evaluateDelay(duty, input) {
   const maxAt = (reportMs) => duty.limitsAt(reportMs, reportMs + (blockInMs - rule.fdpStartMs))?.used ?? null;
   const maxOriginal = maxAt(input.origMs);
   const maxNew = maxAt(rule.finalMs);
-  const maxMin = rule.maxRule === 'original' ? maxOriginal : rule.maxRule === 'new' ? maxNew : maxOriginal == null || maxNew == null ? null : Math.min(maxOriginal, maxNew);
+  const maxMin = rule.maxRule === 'original' ? maxOriginal : maxOriginal == null || maxNew == null ? null : Math.min(maxOriginal, maxNew);
   const fdpMin = minutes(rule.fdpStartMs, blockInMs);
   return { ...rule, maxOriginal, maxNew, maxMin, blockInMs, fdpMin, latestMs: maxMin == null ? null : rule.fdpStartMs + maxMin * MIN, marginMin: maxMin == null ? null : maxMin - fdpMin };
 }

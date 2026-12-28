@@ -20,10 +20,10 @@ export const delayOf = (d) => {
   return e && !e.off ? e : null;
 };
 
-// Il ritardo cambia il calcolo del turno? (avviso dopo il check-in: no, vale il riquadro FDP normale)
+// Il ritardo cambia il calcolo del turno? (avviso dopo il check-in o roster change: no, resta il riquadro FDP normale)
 export function delayActive(d, entry) {
   const r = entry && evaluateDelay(d, entry);
-  return !!r && !r.error && r.kind !== 'after';
+  return !!r && !r.error && r.kind !== 'after' && r.kind !== 'roster';
 }
 
 export function delayCard(d, day) {
@@ -111,14 +111,15 @@ function result(r, entry, d, apt, local) {
     return [h('div', { class: 'delay-res warn' }, h('span', { class: 'chip warn' }, tr('Non è delayed reporting', 'Not delayed reporting')),
       h('p', {}, tr(`L’avviso è arrivato a check-in già fatto: l’FDP conta dalle ${at(entry.origMs)}. Vale il riquadro FDP qui sotto.`, `You were told after check-in: FDP counts from ${at(entry.origMs)}. Use the FDP card below.`)))];
   }
+  if (r.kind === 'roster') {
+    return [h('div', { class: 'delay-res roster' }, h('span', { class: 'chip' }, 'Roster change'),
+      h('p', {}, tr('Avviso più di 10 ore prima: non è delayed reporting. Importa il PDF aggiornato e vale il turno nuovo.', 'Told more than 10 hours before: this is not delayed reporting. Import the updated PDF and the new duty applies.')))];
+  }
   const endApt = d.fdp.lastArrApt ?? apt;
-  const chip = { unchanged: tr('Check-in invariato', 'Check-in unchanged'), roster: 'Roster change', delayed: 'Delayed reporting' }[r.kind];
+  const chip = { unchanged: tr('Check-in invariato', 'Check-in unchanged'), delayed: 'Delayed reporting' }[r.kind];
   const why = [];
   if (r.kind === 'unchanged') {
     why.push(tr(`Avviso ${lead} prima, meno di ${fmtHM(NOTICE_MIN)}: il check-in resta alle ${at(entry.origMs)} e l’attesa consuma FDP.`, `Told ${lead} before, less than ${fmtHM(NOTICE_MIN)}: check-in stays at ${at(entry.origMs)} and waiting uses up FDP.`));
-  } else if (r.kind === 'roster') {
-    why.push(tr(`Avviso ${lead} prima, più di 10 ore: è un cambio turno, con massimo calcolato sul nuovo check-in.`, `Told ${lead} before, more than 10 hours: this is a roster change, maximum based on the new check-in.`));
-    why.push(tr('Da verificare: preavviso e riposo del cambio turno (OMA 7.1.2.3).', 'To check: notice and rest for the roster change (OM-A 7.1.2.3).'));
   } else {
     why.push(r.maxRule === 'original'
       ? tr(`Ritardo ${delay}, meno di 4 ore: il massimo resta quello del check-in originale.`, `Delay ${delay}, less than 4 hours: the maximum stays that of the original check-in.`)
