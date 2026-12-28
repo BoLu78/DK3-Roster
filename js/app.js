@@ -106,7 +106,7 @@ function versionBanner() {
   if (!state.imports.length || state.settings.lastSeenVersion === VERSION) return null;
   return h('div', { class: 'card update-banner', role: 'status' },
     h('b', {}, tr(`Novità nella versione ${VERSION}`, `What’s new in version ${VERSION}`)),
-    h('p', { class: 'muted' }, tr('La visita medica (RAD) ora si legge dal PDF con orari e luogo: non conta come riposo, servizio, FT/DT o soglia 50 ore. In Statistiche vedi la formula della soglia ridotta dalle ferie.', 'Medical checks (RAD) are now read from the PDF with time and place: they count as neither rest nor duty, and do not enter FT/DT or the 50-hour threshold. Statistics now show the leave-reduced threshold formula.')),
+    h('p', { class: 'muted' }, tr('Delayed reporting: se ti spostano il check-in, apri il giorno, metti la spunta e scrivi quando ti hanno avvisato e il nuovo check-in. L’app ti dice da quando parte l’FDP ed entro che ora devi finire.', 'Delayed reporting: if your check-in is moved, open the day, tick the box and enter when you were told and the new check-in. The app shows when FDP starts and the time you must finish by.')),
     h('button', { class: 'btn secondary small', onclick: () => { state.settings.lastSeenVersion = VERSION; saveSettings(); render(); } }, tr('Ho capito', 'Got it')));
 }
 

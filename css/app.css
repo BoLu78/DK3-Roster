@@ -500,3 +500,26 @@ a.btn { text-decoration: none; box-sizing: border-box; }
 .fdp-rules summary { color: var(--accent); font-weight: 600; font-size: 15px; cursor: pointer; }
 .fdp-table .dtag { font-size: 12px; font-weight: 600; color: var(--muted); margin-right: 5px; }
 .fdp-table td b, .plan-table td { white-space: nowrap; }
+
+/* delayed reporting */
+.delay-card > label.field { padding: 0; font-weight: 600; font-size: 16px; }
+.delay-card > label.field small { display: block; font-weight: 400; font-size: 13px; }
+.delay-card.off { padding: 10px 14px; }
+.delay-res { margin: 12px 0 8px; padding: 14px; border-radius: 12px; text-align: center; background: color-mix(in srgb, var(--ok) 13%, transparent); }
+.delay-res.unchanged, .delay-res.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); }
+.delay-res.roster { background: var(--k-flight-bg); }
+.delay-res.over { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.delay-res .lbl { margin-top: 8px; font-size: 15px; font-weight: 600; }
+.delay-res p { margin: 8px 0 0; }
+.delay-big { font-size: 52px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.delay-big small { font-size: 18px; font-weight: 600; }
+.delay-res.over .delay-big { color: var(--danger); }
+.delay-form { margin-top: 10px; border-top: 1px solid var(--sep); padding-top: 4px; }
+.delay-field { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
+.delay-field > span { flex: 1; min-width: 0; font-size: 15px; }
+.delay-field > select { flex: none; }
+.delay-field > input { flex: none; width: 104px; color-scheme: light dark; font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--sep); background: var(--card); color: var(--text); }
+.delay-field > input::-webkit-calendar-picker-indicator { display: none; }
+.delay-err { color: var(--danger); font-weight: 600; margin: 10px 0 0; }
+.delay-form .btn { margin-top: 10px; }
+.delay-orig { margin: 10px 4px; border-top: 0; }

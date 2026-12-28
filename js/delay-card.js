@@ -1,0 +1,151 @@
+// Riquadro "Delayed reporting": l'utente scrive quando l'hanno avvisato e il nuovo check-in,
+// l'app dice da quando parte l'FDP ed entro che ora bisogna finire (OMA 7.2.2, regole in src/delayed.js).
+import { h, dowName } from './util.js';
+import { state, actions, saveSettings } from './state.js';
+import { fmtHM } from '../src/ftl.js';
+import { evaluateDelay, findDelay, guessDay, NOTICE_MIN } from '../src/delayed.js';
+import { fmtUtc, localTime, utcOffsetHours } from '../src/timeline.js';
+import { timezoneFor } from '../src/tz.js';
+import { tr } from '../src/i18n.js';
+
+const DAY = 86400000;
+const HOUR = 3600000;
+const drafts = new Map(); // orari ancora incompleti, per servizio
+
+const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+const dayLabel = (iso) => `${dowName(iso)} ${Number(iso.slice(8))}`;
+
+export const delayOf = (d) => {
+  const e = findDelay(state.settings.ftlDelay, d.startMs)?.entry;
+  return e && !e.off ? e : null;
+};
+
+// Il ritardo cambia il calcolo del turno? (avviso dopo il check-in: no, vale il riquadro FDP normale)
+export function delayActive(d, entry) {
+  const r = entry && evaluateDelay(d, entry);
+  return !!r && !r.error && r.kind !== 'after';
+}
+
+export function delayCard(d, day) {
+  const airports = state.data.airports;
+  const apt = timezoneFor(d.ciApt, airports) ? d.ciApt : state.data.pilot?.base ?? 'MXP';
+  const found = findDelay(state.settings.ftlDelay, d.startMs);
+  const key = found?.key ?? d.key;
+  const entry = { ...(found?.entry ?? drafts.get(key) ?? { origMs: d.fdp.startMs }) };
+
+  const local = (ms, where = apt) => localTime(ms, where, airports, null) ?? { time: fmtUtc(ms), localDate: new Date(ms).toISOString().slice(0, 10) };
+  const localToMs = (iso, hhmm) => {
+    const utc = Date.parse(`${iso}T${hhmm}:00Z`);
+    const first = utc - (utcOffsetHours(utc, apt, airports) ?? 0) * HOUR;
+    return utc - (utcOffsetHours(first, apt, airports) ?? 0) * HOUR; // secondo giro: giusto anche nei giorni del cambio d'ora
+  };
+  const store = (e) => {
+    state.settings.ftlDelay ??= {};
+    delete state.settings.ftlDelay[key];
+    drafts.delete(key);
+    if (e) {
+      if (e.noticeMs != null && e.newMs != null) state.settings.ftlDelay[key] = { ...e, depMs: e.depMs ?? d.fdp.firstDepMs };
+      else drafts.set(key, e);
+    }
+    saveSettings();
+    const body = document.querySelector('#sheet .body');
+    const top = body?.scrollTop ?? 0;
+    actions.ftlChanged(day.date);
+    const next = document.querySelector('#sheet .body');
+    if (next) next.scrollTop = top; // si resta sul riquadro, senza tornare in cima
+  };
+
+  // una riga: etichetta, giorno, ora (locale del check-in)
+  const field = (label, name, refMs, mode) => {
+    const ms = entry[name];
+    const cur = ms != null ? local(ms) : null;
+    const refIso = local(refMs).localDate;
+    const days = [-2, -1, 0, 1, 2].map((n) => addDays(refIso, n));
+    if (cur && !days.includes(cur.localDate)) days.push(cur.localDate);
+    const time = h('input', { type: 'time', value: cur?.time ?? '', 'aria-label': label });
+    const sel = h('select', { 'aria-label': `${label}: ${tr('giorno', 'day')}` }, days.sort().map((iso) => h('option', { value: iso, selected: iso === (cur?.localDate ?? refIso) }, dayLabel(iso))));
+    time.addEventListener('change', () => {
+      const v = time.value.slice(0, 5);
+      const iso = !v ? null : mode === 'orig' ? sel.value : guessDay(days, v, refMs, mode, localToMs);
+      store({ ...entry, [name]: v ? localToMs(iso, v) : null });
+    });
+    sel.addEventListener('change', () => time.value && store({ ...entry, [name]: localToMs(sel.value, time.value.slice(0, 5)) }));
+    return h('div', { class: 'delay-field' }, h('span', {}, label), sel, time);
+  };
+
+  const r = evaluateDelay(d, entry);
+  const showSecond = entry.second || entry.notice2Ms != null || entry.new2Ms != null;
+  const form = h('div', { class: 'delay-form' },
+    field(tr('Check-in originale', 'Original check-in'), 'origMs', d.fdp.startMs, 'orig'),
+    field(tr('Avvisato alle', 'Told at'), 'noticeMs', entry.origMs, 'notice'),
+    field(tr('Nuovo check-in', 'New check-in'), 'newMs', entry.origMs, 'new'),
+    showSecond ? [
+      field(tr('Secondo avviso alle', 'Told again at'), 'notice2Ms', entry.newMs, 'notice'),
+      field(tr('Check-in definitivo', 'Final check-in'), 'new2Ms', entry.newMs, 'new')] : null,
+    showSecond && (entry.notice2Ms == null || entry.new2Ms == null) ? h('p', { class: 'delay-err' }, tr('Scrivi tutti e due gli orari della seconda modifica: finché mancano, il risultato vale solo per la prima.', 'Enter both times of the second change: until then the result covers only the first one.')) : null,
+    h('small', { class: 'fdp-note' }, tr(`Ora locale ${apt}. Conta il check-in, non il pick-up.`, `${apt} local time. Check-in counts, not pick-up.`)));
+
+  const out = [];
+  if (r?.error) {
+    out.push(h('p', { class: 'delay-err' }, r.error === 'notice2'
+      ? tr('Il secondo avviso deve venire dopo il primo.', 'The second notice must come after the first.')
+      : tr('Il nuovo check-in deve essere dopo quello originale.', 'The new check-in must be later than the original.')));
+  } else if (r) out.push(...result(r, entry, d, apt, local));
+
+  if (r?.kind === 'delayed' && !showSecond) form.append(h('button', { class: 'btn secondary', onclick: () => store({ ...entry, second: true }) }, tr('L’hanno cambiato ancora', 'It was changed again')));
+
+  // spunta spenta di base: togliendola gli orari già scritti restano, ma non contano più
+  const on = found ? !entry.off : drafts.has(key);
+  const box = h('input', { type: 'checkbox', checked: on, 'aria-label': 'Delayed reporting' });
+  box.addEventListener('change', () => store(box.checked ? { ...entry, off: false } : found ? { ...entry, off: true } : null));
+  return h('div', { class: `card delay-card${on ? '' : ' off'}` },
+    h('label', { class: 'field' }, h('span', {}, 'Delayed reporting', h('small', {}, tr('Spunta se ti hanno spostato il check-in', 'Tick if your check-in was moved'))), box),
+    on ? [out, form] : null);
+}
+
+function result(r, entry, d, apt, local) {
+  const at = (ms) => local(ms).time;
+  const lead = fmtHM(Math.abs(r.leadMin));
+  const delay = fmtHM(r.delayMin);
+  if (r.kind === 'after') {
+    return [h('div', { class: 'delay-res warn' }, h('span', { class: 'chip warn' }, tr('Non è delayed reporting', 'Not delayed reporting')),
+      h('p', {}, tr(`L’avviso è arrivato a check-in già fatto: l’FDP conta dalle ${at(entry.origMs)}. Vale il riquadro FDP qui sotto.`, `You were told after check-in: FDP counts from ${at(entry.origMs)}. Use the FDP card below.`)))];
+  }
+  const endApt = d.fdp.lastArrApt ?? apt;
+  const chip = { unchanged: tr('Check-in invariato', 'Check-in unchanged'), roster: 'Roster change', delayed: 'Delayed reporting' }[r.kind];
+  const why = [];
+  if (r.kind === 'unchanged') {
+    why.push(tr(`Avviso ${lead} prima, meno di ${fmtHM(NOTICE_MIN)}: il check-in resta alle ${at(entry.origMs)} e l’attesa consuma FDP.`, `Told ${lead} before, less than ${fmtHM(NOTICE_MIN)}: check-in stays at ${at(entry.origMs)} and waiting uses up FDP.`));
+  } else if (r.kind === 'roster') {
+    why.push(tr(`Avviso ${lead} prima, più di 10 ore: è un cambio turno, con massimo calcolato sul nuovo check-in.`, `Told ${lead} before, more than 10 hours: this is a roster change, maximum based on the new check-in.`));
+    why.push(tr('Da verificare: preavviso e riposo del cambio turno (OMA 7.1.2.3).', 'To check: notice and rest for the roster change (OM-A 7.1.2.3).'));
+  } else {
+    why.push(r.maxRule === 'original'
+      ? tr(`Ritardo ${delay}, meno di 4 ore: il massimo resta quello del check-in originale.`, `Delay ${delay}, less than 4 hours: the maximum stays that of the original check-in.`)
+      : tr(`Ritardo ${delay}, 4 ore o più: vale il massimo più basso tra i due check-in (${hm(r.maxOriginal)} e ${hm(r.maxNew)}).`, `Delay ${delay}, 4 hours or more: the lower maximum of the two check-ins applies (${hm(r.maxOriginal)} and ${hm(r.maxNew)}).`));
+    if (r.second) {
+      why.push(tr('Seconda modifica: l’FDP parte 1 ora dopo il secondo avviso, o al primo check-in ritardato se viene prima.', 'Second change: FDP starts 1 hour after the second notice, or at the first delayed check-in if earlier.'));
+      why.push(tr('L’OMA non dice quale massimo usare dopo la seconda modifica: qui conto il ritardo totale.', 'The OM-A does not say which maximum applies after the second change: the total delay is used here.'));
+    }
+    if (r.restIfUndisturbed) why.push(tr('Ritardo di 10 ore o più: se non ti disturbano ancora, conta come riposo.', 'Delay of 10 hours or more: if you are not disturbed again, it counts as rest.'));
+  }
+  const over = r.marginMin != null && r.marginMin < 0;
+  if (over) why.push(tr('Sei oltre il massimo per un ritardo noto prima del check-in. La Cpt Discretion (OMA 7.2.1) vale per imprevisti dal check-in in poi: da chiarire con OCC.', 'You are beyond the maximum because of a delay known before check-in. Cpt Discretion (OM-A 7.2.1) is for events from reporting time onwards: clarify with OCC.'));
+  const row = (label, value, cls = '') => h('div', { class: `fdp-row${cls}` }, h('span', {}, label), h('b', {}, value));
+  const end = r.latestMs != null ? local(r.latestMs, endApt) : null;
+  const expected = local(r.blockInMs, endApt);
+  return [h('div', { class: `delay-res ${over ? 'over' : r.kind}` },
+    h('span', { class: 'chip' }, chip),
+    end ? [h('div', { class: 'lbl' }, tr('Devi finire entro', 'You must finish by')),
+      h('div', { class: 'delay-big' }, end.time, h('small', {}, ' LT')),
+      h('div', { class: 'muted' }, `${dayLabel(end.localDate)} · ${fmtUtc(r.latestMs)}Z · block-in ${endApt}`)]
+      : h('p', { class: 'muted' }, tr('Massimo FDP non disponibile', 'Maximum FDP not available'))),
+  row(tr('L’FDP parte alle', 'FDP starts at'), `${at(r.fdpStartMs)} LT`),
+  row(tr('FDP massimo', 'Maximum FDP'), hm(r.maxMin)),
+  row(tr('Fine prevista', 'Expected finish'), `${end && expected.localDate !== end.localDate ? `${dayLabel(expected.localDate)} · ` : ''}${expected.time} LT`),
+  r.marginMin != null ? row(tr('Margine', 'Margin'), `${over ? '−' : ''}${fmtHM(Math.abs(r.marginMin))} h`, ` gap ${over ? 'over' : r.marginMin < 30 ? 'warn' : 'ok'}`) : null,
+  h('ul', { class: 'ftl-notes delay-why' }, why.map((x) => h('li', {}, x))),
+  h('small', { class: 'fdp-note' }, tr('Fine prevista: voli spostati dello stesso ritardo del check-in. Fonte: OMA 7.2.2.', 'Expected finish: flights moved by the same delay as the check-in. Source: OM-A 7.2.2.'))];
+}
+
+const hm = (min) => (min == null ? '—' : `${fmtHM(min)} h`);

@@ -287,3 +287,14 @@ Corretto anche l'escape del punto e virgola nei testi `.ics`.
   parte e fuori soglia (mezzi minuti esatti, es. 1:45 → 0:52:30),
   trasferimenti a terra e stand-by fuori. Formula mostrata in Statistiche.
   Dettagli cabina (Allegato B) ancora da confermare.
+
+### Delayed reporting (v1.24.0)
+
+- Nel dettaglio del giorno, sopra il riquadro FDP, c'è una spunta spenta di base (non capita
+  spesso, richiesta utente). Accesa, l'utente scrive l'ora dell'avviso e il
+  nuovo check-in: l'app mostra l'ora entro cui finire, inizio FDP, massimo e margine
+  (OMA 7.2.2, regole in `src/delayed.js`, riquadro in `js/delay-card.js`).
+- Preavviso minimo in un solo punto: `NOTICE_MIN` (90 minuti).
+- Tolto da `src/ftl.js` il vecchio calcolo `delayed`, mai collegato all'app e con la
+  seconda notifica contata male. Senza ritardi inseriti i risultati sono identici a prima.
+- Dopo una seconda modifica l'OMA non dice quale massimo usare: si conta il ritardo totale.

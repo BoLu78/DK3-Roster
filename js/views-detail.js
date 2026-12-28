@@ -4,6 +4,7 @@ import { dowName } from './util.js';
 import { state, actions, saveSettings, homeTravelMin } from './state.js';
 import { fmtHM, cabinRestOptions, cabinInflightMax, analyze } from '../src/ftl.js';
 import { plannedRoster, compareDuty } from '../src/planned.js';
+import { delayCard, delayOf, delayActive } from './delay-card.js';
 import { eventName } from '../src/labels.js';
 import { wxChip } from './weather-ui.js';
 import { times, timeEl, utcText, locText } from './timefmt.js';
@@ -153,7 +154,7 @@ function fdpCard(d, day) {
   const rules = [`${sub} · ${STATE_TXT()[d.acclimatisation.state]}.`, ...d.notes];
   return h('div', { class: 'card' }, h('h2', {}, `FDP${isCabin ? '' : ' cockpit'}${d.dates[0] !== day.date ? ` · ${tr('servizio iniziato il', 'duty started on')} ${d.dates[0].slice(8)}/${d.dates[0].slice(5, 7)}` : ''}`),
     seg, summary, table, hubNote,
-    h('small', { class: 'fdp-note' }, tr('Orari validi se il ritardo nasce dopo il check-in; se ti avvisano prima, vale il delayed reporting (OMA 7.2.2).', 'Valid if the delay arises after check-in; if you are told before reporting, delayed reporting applies (OM-A 7.2.2).')),
+    h('small', { class: 'fdp-note' }, tr('Orari validi se il ritardo nasce dopo il check-in; se ti avvisano prima, metti la spunta Delayed reporting (OMA 7.2.2).', 'Valid if the delay arises after check-in; if you are told before reporting, tick Delayed reporting (OM-A 7.2.2).')),
     tags.length ? h('div', { class: 'tagrow' }, tags) : null,
     h('details', { class: 'fdp-rules' }, h('summary', {}, tr(`Regole applicate (${rules.length})`, `Rules applied (${rules.length})`)),
       h('ul', { class: 'ftl-notes' }, rules.map((n) => h('li', {}, n))),
@@ -305,7 +306,10 @@ function body(day) {
     const p = plannedFor(d);
     d.planned = p?.fdp ?? null;
     if (p) parts.push(plannedCard(p, day));
-    parts.push(fdpCard(d, day));
+    // con un ritardo inserito vale il riquadro del delayed reporting: quello del turno resta richiuso, per non mostrare due orari limite
+    parts.push(delayCard(d, day));
+    const card = fdpCard(d, day);
+    parts.push(delayActive(d, delayOf(d)) ? h('details', { class: 'fdp-rules delay-orig' }, h('summary', {}, tr('Calcolo del turno senza questo ritardo', 'Roster calculation without this delay')), card) : card);
   }
   for (const r of ftl?.rests ?? []) parts.push(restCard(r));
   if (day.kind === 'off' && !tl.events.length) parts.push(h('p', { class: 'muted', style: 'text-align:center;margin-top:30px' }, tr('Giorno OFF', 'Day OFF')));

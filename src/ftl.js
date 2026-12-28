@@ -214,7 +214,7 @@ function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null
 
   // ---- FDP: dalla presentazione al block-in dell'ultimo volo
   const fdpEndMs = flights.at(-1).arrMs;
-  let fdpMin = Math.round((fdpEndMs - startMs) / MIN);
+  const fdpMin = Math.round((fdpEndMs - startMs) / MIN);
   const sectors = flights.length;
   const lastLeg = flights.at(-1);
   const firstLeg = flights[0];
@@ -235,22 +235,7 @@ function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null
   out.tzUnknown = !ctx.tzKnown(ciApt);
 
   // ---- limiti
-  let basic = state === 'X' ? unknownFdpMax(sectors) : basicFdpMax(refMin, sectors);
-  // Reporting ritardato dichiarato dall'utente (il PDF non lo riporta): OMA 7.2.2
-  if (opts.delayed?.delayMin > 0) {
-    const originalRef = ctx.minuteOfDay(startMs - opts.delayed.delayMin * MIN, state === 'B' ? ctx.base : ciApt);
-    const originalBasic = state === 'X' ? basic : basicFdpMax(originalRef, sectors);
-    basic = delayedReportingBasic(originalBasic, basic, opts.delayed.delayMin);
-    out.delayedReporting = { delayMin: opts.delayed.delayMin, originalBasic };
-    out.notes.push(tr(`Reporting ritardato di ${fmtHM(opts.delayed.delayMin)}: massimo FDP secondo OMA 7.2.2`, `Delayed reporting by ${fmtHM(opts.delayed.delayMin)}: maximum FDP per OMA 7.2.2`));
-    if (opts.delayed.secondNoticeMs) {
-      const fdpStart = Math.min(startMs, opts.delayed.secondNoticeMs + 60 * MIN);
-      if (fdpStart < startMs) {
-        fdpMin += Math.round((startMs - fdpStart) / MIN); out.fdp.min = fdpMin;
-        out.notes.push(tr('Seconda notifica di ritardo: l’FDP conta da 1 h dopo la notifica (OMA 7.2.2)', 'Second delay notification: FDP counts from 1 h after the notification (OMA 7.2.2)'));
-      }
-    }
-  }
+  const basic = state === 'X' ? unknownFdpMax(sectors) : basicFdpMax(refMin, sectors);
   const wocl = woclEncroachMin(refMin, fdpMin);
   const cap = extSectorCap(wocl);
   let ext = state === 'X' ? null : extFdpMax(refMin, sectors);
@@ -347,6 +332,14 @@ function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null
     if (discretion != null && fdpMin <= discretion) out.notes.push(tr('Entro la Cpt Discretion', 'Within Cpt Discretion'));
   }
   return out;
+}
+
+// Copia del servizio con il check-in a reportMs e l'ultimo block-in a blockInMs (voli e soste come da turno)
+function moveDuty(d, reportMs, blockInMs) {
+  const lastArr = d.legs.filter((l) => l.leg.kind === 'flight').at(-1)?.arrMs;
+  const by = lastArr == null ? 0 : blockInMs - lastArr;
+  const move = (ms) => (ms == null ? ms : ms + by);
+  return { ...d, startMs: reportMs, endMs: move(d.endMs), ci: d.ci ? { ...d.ci, ms: reportMs } : null, co: d.co ? { ...d.co, ms: move(d.co.ms) } : null, legs: d.legs.map((l) => ({ ...l, depMs: move(l.depMs), arrMs: move(l.arrMs) })) };
 }
 
 // ---------------------------------------------------------------- riposi
@@ -496,7 +489,7 @@ function pdfPilots(duty) {
 // days: tutti i giorni (ordinati). options: { base, airports, crewByDuty: {key: 2|3|4}, cabinRestByDuty: {key: minuti} }
 // Se l'utente non ha scelto i piloti, si usa il numero di piloti in cabina di pilotaggio indicato nel PDF.
 export function analyze(days, options) {
-  const { base = 'MXP', airports = {}, crewByDuty = {}, cabinRestByDuty = {}, hubs = [], role = null, standbyDefault = 'other', delayedByDuty = {} } = options;
+  const { base = 'MXP', airports = {}, crewByDuty = {}, cabinRestByDuty = {}, hubs = [], role = null, standbyDefault = 'other' } = options;
   const ctx = makeCtx(base, airports);
   ctx.hubs = new Set([base, ...hubs]); // home base e hub della compagnia (OMA 7.2.1: discrezione da evitare)
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
@@ -537,7 +530,10 @@ export function analyze(days, options) {
     const key = dutyKey(d);
     const fromPdf = pdfPilots(d);
     const crew = extFlag ? 2 : crewByDuty[key] ?? fromPdf ?? 2;
-    const res = analyzeDuty(d, tripOf.get(d), ctx, crew, extFlag, cabinRestByDuty[key] ?? null, { standbyBefore: standbyBeforeFor(d.ci?.ms ?? d.startMs), delayed: delayedByDuty[key] ?? null, role });
+    const run = (duty) => analyzeDuty(duty, tripOf.get(d), ctx, crew, extFlag, cabinRestByDuty[key] ?? null, { standbyBefore: standbyBeforeFor(d.ci?.ms ?? d.startMs), role });
+    const res = run(d);
+    // stesso servizio con altro check-in e altro block-in: serve al delayed reporting (src/delayed.js)
+    res.limitsAt = (reportMs, blockInMs) => run(moveDuty(d, reportMs, blockInMs)).limits ?? null;
     res.crewFromPdf = !extFlag && crewByDuty[key] == null && fromPdf != null;
     res.crewPdf = fromPdf;
     return res;
