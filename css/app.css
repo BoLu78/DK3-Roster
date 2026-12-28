@@ -527,3 +527,10 @@ a.btn { text-decoration: none; box-sizing: border-box; }
 .delay-res.compact { text-align: left; padding: 10px 12px; }
 .delay-res.compact b { font-size: 15px; }
 .fdp-delayed { border: 2px solid rgba(200, 144, 46, .55); }
+/* FDP: riga Block-in = limite vero, evidenziata */
+.fdp-table tr.limit th, .fdp-table tr.limit td { background: rgba(200, 144, 46, .14); border-top: 2px solid rgba(200, 144, 46, .6); }
+.fdp-table tr.limit th { border-radius: 10px 0 0 10px; padding-left: 8px; }
+.fdp-table tr.limit td:last-child { border-radius: 0 10px 10px 0; padding-right: 8px; }
+.fdp-table tr.limit td b { font-size: 19px; }
+.delay-field.fixed > b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.delay-field.fixed .lock { font-size: 13px; opacity: .6; width: 22px; text-align: center; }

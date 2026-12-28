@@ -120,7 +120,7 @@ function fdpCard(d, day) {
   };
   const cols = [limitMin != null ? { cls: 'max', label: tr('Massimo', 'Maximum'), limit: limitMin, note: kindTxt } : null, disc != null ? { cls: 'disc', label: 'Cpt Discretion', limit: disc, note: null } : null].filter(Boolean);
   const offMs = (limit) => (f.firstDepMs == null || f.schedSpanMin == null ? null : f.startMs + (limit - f.schedSpanMin) * 60000);
-  const row = (label, fn) => h('tr', {}, h('th', {}, label), cols.map((c) => fn(c)));
+  const row = (label, fn, cls = '') => h('tr', { class: cls }, h('th', {}, label), cols.map((c) => fn(c)));
   const margin = (c) => {
     const m = c.limit - f.min;
     return h('td', { class: m < 0 ? 'over' : m < 30 ? 'warn' : 'ok' }, h('b', {}, `${m < 0 ? '−' : ''}${fmtHM(Math.abs(m))}`));
@@ -130,8 +130,10 @@ function fdpCard(d, day) {
         h('thead', {}, h('tr', {}, h('th', {}), cols.map((c) => h('th', { class: c.cls }, c.label, h('small', {}, `${fmtHM(c.limit)} h`))))),
         h('tbody', {},
           f.firstDepMs != null ? row(`Off-block ${f.firstDepApt}`, (c) => cell(offMs(c.limit), f.firstDepApt)) : null,
-          f.sectors > 1 ? row(`${tr('Decollo', 'Take-off')} ${f.lastDepApt}`, (c) => cell(f.startMs + (c.limit - f.lastBlockMin) * 60000, f.lastDepApt)) : null,
-          row('Block-in', (c) => cell(f.startMs + c.limit * 60000, f.lastArrApt ?? f.lastDepApt)),
+          // ultimo off-block dell'ultimo settore (stesso termine del primo, cambia solo l'aeroporto)
+          f.sectors > 1 ? row(`Off-block ${f.lastDepApt}`, (c) => cell(f.startMs + (c.limit - f.lastBlockMin) * 60000, f.lastDepApt)) : null,
+          // block-in: è il limite vero e proprio, evidenziato
+          row(`Block-in ${f.lastArrApt ?? ''}`.trim(), (c) => cell(f.startMs + c.limit * 60000, f.lastArrApt ?? f.lastDepApt), 'limit'),
           row(tr('Ritardo possibile', 'Possible delay'), margin)))
     : h('p', { class: 'muted' }, tr('Massimo FDP non disponibile', 'Maximum FDP not available'));
   // barra: quanto FDP è usato rispetto al massimo (tacca) e alla Cpt Discretion (fondo della barra)

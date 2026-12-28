@@ -99,6 +99,10 @@ export function delayCard(d, day) {
     // qui l'ora è sempre a 24 ore (si scrive 1500, 15:00 o 15.00)
     const time = h('input', { type: 'text', inputmode: 'numeric', maxlength: 5, placeholder: 'hh:mm', autocomplete: 'off', value: cur?.time ?? '', 'aria-label': label, class: 'delay-time' });
     const sel = h('select', { 'aria-label': `${label}: ${tr('giorno', 'day')}` }, days.sort().map((iso) => h('option', { value: iso, selected: iso === (cur?.localDate ?? refIso) }, dayLabel(iso))));
+    // un tocco sull'ora la seleziona tutta: si scrive subito quella nuova
+    const selectAll = () => setTimeout(() => time.select(), 0);
+    time.addEventListener('focus', selectAll);
+    time.addEventListener('click', selectAll);
     time.addEventListener('change', () => {
       const v = parseHhmm(time.value);
       if (v === undefined) {
@@ -113,10 +117,15 @@ export function delayCard(d, day) {
     return h('div', { class: 'delay-field' }, h('span', {}, label), sel, time);
   };
 
+  const fixedRow = (label, ms) => {
+    const t = local(ms);
+    return h('div', { class: 'delay-field fixed' }, h('span', {}, label), h('b', {}, `${dayLabel(t.localDate)} · ${t.time}`), h('span', { class: 'lock', 'aria-label': tr('dal turno', 'from roster') }, '🔒'));
+  };
   const r = evaluateDelay(d, entry);
   const showSecond = entry.second || entry.notice2Ms != null || entry.new2Ms != null;
   const form = h('div', { class: 'delay-form' },
-    field(tr('Check-in originale', 'Original check-in'), 'origMs', d.fdp.startMs, 'orig'),
+    // check-in originale: quello del turno, non si modifica
+    fixedRow(tr('Check-in originale', 'Original check-in'), entry.origMs ?? d.fdp.startMs),
     field(tr('Avvisato alle', 'Told at'), 'noticeMs', entry.origMs, 'notice'),
     field(tr('Nuovo check-in', 'New check-in'), 'newMs', entry.origMs, 'new'),
     showSecond ? [
