@@ -474,3 +474,29 @@ button.dc-crew:active { background: var(--bg); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 a.btn { text-decoration: none; box-sizing: border-box; }
+
+/* FDP: riepilogo con barra e tabella Massimo / Cpt Discretion */
+.fdp-sum { margin: 4px 0 12px; }
+.fdp-big { font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fdp-big.muted { font-size: 20px; color: var(--muted); }
+.fdp-bar { position: relative; height: 10px; border-radius: 6px; background: rgba(200, 144, 46, .22); margin: 10px 0 6px; overflow: visible; }
+.fdp-bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--accent); }
+.fdp-bar > i.over { background: var(--danger); }
+.fdp-bar > .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #c8902e; }
+.fdp-plan { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fdp-plan b.warn { color: var(--warn); } .fdp-plan b.ok { color: var(--ok); }
+.fdp-table, .plan-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fdp-table th, .fdp-table td, .plan-table th, .plan-table td { padding: 8px 4px; border-top: 1px solid var(--sep); text-align: right; vertical-align: top; }
+.fdp-table thead th, .plan-table thead th { border-top: 0; font-size: 13px; }
+.fdp-table th:first-child, .plan-table th:first-child { text-align: left; font-weight: 600; font-size: 14px; }
+.fdp-table td b { display: block; font-size: 17px; }
+.fdp-table small, .plan-table small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.fdp-table thead th.max { color: #a8790f; }
+.fdp-table thead th.disc { color: var(--danger); }
+.fdp-table td.ok b { color: var(--ok); } .fdp-table td.warn b { color: var(--warn); } .fdp-table td.over b { color: var(--danger); }
+.plan-table td.warn { color: var(--warn); font-weight: 700; }
+.fdp-note { display: block; color: var(--muted); font-size: 12px; margin-top: 8px; }
+.fdp-rules { margin-top: 10px; border-top: 1px solid var(--sep); padding-top: 8px; }
+.fdp-rules summary { color: var(--accent); font-weight: 600; font-size: 15px; cursor: pointer; }
+.fdp-table .dtag { font-size: 12px; font-weight: 600; color: var(--muted); margin-right: 5px; }
+.fdp-table td b, .plan-table td { white-space: nowrap; }

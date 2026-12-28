@@ -2,7 +2,8 @@
 import { h, fmtDayShort, dowOf, kindOf } from './util.js';
 import { dowName } from './util.js';
 import { state, actions, saveSettings, homeTravelMin } from './state.js';
-import { fmtHM, cabinRestOptions, cabinInflightMax } from '../src/ftl.js';
+import { fmtHM, cabinRestOptions, cabinInflightMax, analyze } from '../src/ftl.js';
+import { plannedRoster, compareDuty } from '../src/planned.js';
 import { eventName } from '../src/labels.js';
 import { wxChip } from './weather-ui.js';
 import { times, timeEl, utcText, locText } from './timefmt.js';
@@ -107,49 +108,102 @@ function fdpCard(d, day) {
   const refTime = `${String(Math.floor(d.refMinute / 60)).padStart(2, '0')}:${String(d.refMinute % 60).padStart(2, '0')}`;
   const sub = tr(`${f.sectors} ${f.sectors === 1 ? 'settore' : 'settori'}, inizio ${refTime} ora di riferimento`, `${f.sectors} ${f.sectors === 1 ? 'sector' : 'sectors'}, start ${refTime} reference time`);
   const limitMin = stat === 'ext' ? L.ext : L.used;
-  // ultimo decollo dell'ultimo settore che rispetta il limite (con la durata di blocco prevista di quel settore)
-  const lastTakeoff = (limit) => {
-    const t = times(f.startMs + (limit - f.lastBlockMin) * 60000, f.lastDepApt, day.date);
-    return h('small', { class: 'lastto' }, `${tr('Ultimo decollo da', 'Latest take-off from')} ${f.lastDepApt}: `, h('b', {}, utcText(t)), t.loc ? ` (${locText(t)})` : '');
+  const disc = !isCabin && L.discretion != null ? L.discretion : null;
+  // orario in una cella: UTC grande, sotto ora locale e giorno se diverso da quello del dettaglio
+  const cell = (ms, apt) => {
+    if (ms == null) return h('td', {}, '—');
+    const t = times(ms, apt, day.date);
+    const dayIso = new Date(ms).toISOString().slice(0, 10);
+    const dayTag = dayIso !== day.date ? `${dowName(dayIso).toLowerCase()} ${Number(dayIso.slice(8))}` : '';
+    return h('td', {}, h('b', {}, dayTag ? h('span', { class: 'dtag' }, dayTag) : null, `${t.utc}Z`), h('small', {}, t.loc ? `${t.loc}${t.locDelta ? (t.locDelta > 0 ? `+${t.locDelta}` : t.locDelta) : ''} LT` : ''));
   };
-  const limitRow = (label, limit, note) => h('div', { class: 'fdp-row' },
-    h('span', {}, label, h('small', {}, `${tr('Block-in entro', 'Block-in by')} ${fmtUtc(f.startMs + limit * 60000)}Z${note ? ` · ${note}` : ''}`), lastTakeoff(limit)),
-    h('b', {}, `${fmtHM(limit)} h`));
-  // ultimo sblocco dal primo aeroporto: ritardo dopo la presentazione, voli e soste come da schedulato
-  // (giallo = rispetta il massimo, rosso = rispetta la Cpt Discretion)
-  const latestOffBlock = (limit, cls, label, note) => {
-    if (limit == null || f.firstDepMs == null || f.schedSpanMin == null) return null;
-    const ms = f.startMs + (limit - f.schedSpanMin) * 60000;
-    const delay = Math.round((ms - f.firstDepMs) / 60000);
-    const t = times(ms, f.firstDepApt, day.date);
-    return h('div', { class: `offblock ${cls}` },
-      h('span', {}, label, h('small', {}, delay >= 0 ? tr(`ritardo massimo ${fmtHM(delay)}`, `max delay ${fmtHM(delay)}`) : tr(`già oltre di ${fmtHM(-delay)} con lo schedulato`, `already over by ${fmtHM(-delay)} on schedule`)), note ? h('small', {}, note) : null),
-      h('b', {}, utcText(t), t.loc ? h('small', {}, locText(t)) : null));
+  const cols = [limitMin != null ? { cls: 'max', label: tr('Massimo', 'Maximum'), limit: limitMin, note: kindTxt } : null, disc != null ? { cls: 'disc', label: 'Cpt Discretion', limit: disc, note: null } : null].filter(Boolean);
+  const offMs = (limit) => (f.firstDepMs == null || f.schedSpanMin == null ? null : f.startMs + (limit - f.schedSpanMin) * 60000);
+  const row = (label, fn) => h('tr', {}, h('th', {}, label), cols.map((c) => fn(c)));
+  const margin = (c) => {
+    const m = c.limit - f.min;
+    return h('td', { class: m < 0 ? 'over' : m < 30 ? 'warn' : 'ok' }, h('b', {}, `${m < 0 ? '−' : ''}${fmtHM(Math.abs(m))}`));
   };
-  const offBlock = f.firstDepMs != null
-    ? h('div', { class: 'offblocks' },
-        h('div', { class: 'offblocks-title' }, `${tr('Ultimo sblocco da', 'Latest off-block from')} ${f.firstDepApt}`),
-        latestOffBlock(limitMin, 'max', tr('Massimo', 'Maximum'), null),
-        isCabin ? null : latestOffBlock(L.discretion, 'disc', 'Cpt Discretion', f.firstDepAtHub ? tr(`Da evitare a ${f.firstDepApt}: base/hub con riserve e stand-by (OMA 7.2.1)`, `To be avoided at ${f.firstDepApt}: base/hub with reserve and standby crew (OM-A 7.2.1)`) : null),
-        h('small', { class: 'muted' }, tr('Orari validi se il ritardo nasce dopo il check-in. Se ti avvisano del ritardo prima di presentarti, si applica il delayed reporting (OMA 7.2.2) e i limiti cambiano.', 'Valid if the delay arises after check-in. If you are told about the delay before reporting, delayed reporting applies (OM-A 7.2.2) and the limits change.')))
-    : null;
-  const rows = [
-    offBlock,
-    h('div', { class: 'fdp-row' }, h('span', {}, tr('Effettivo', 'Actual'), h('small', {}, utcRange(f.startMs, f.min))), h('b', {}, `${fmtHM(f.min)} h`)),
-    limitMin != null ? limitRow(tr('Massimo', 'Maximum'), limitMin, kindTxt) : h('div', { class: 'fdp-row' }, h('span', {}, tr('Massimo', 'Maximum')), h('b', {}, tr('n.d.', 'n/a'))),
-    !isCabin && L.discretion != null ? limitRow('Cpt Discretion', L.discretion, null) : null,
-    d.gapMin != null ? h('div', { class: `fdp-row gap ${stat}` }, h('span', {}, tr('Margine al massimo', 'Margin to maximum')), h('b', {}, `${d.gapMin < 0 ? '−' : ''}${fmtHM(Math.abs(d.gapMin))} h`)) : null,
-    !isCabin && L.discretion != null ? h('div', { class: `fdp-row gap ${f.min > L.discretion ? 'over' : 'ok'}` }, h('span', {}, tr('Margine Cpt Discretion', 'Cpt Discretion margin')), h('b', {}, `${f.min > L.discretion ? '−' : ''}${fmtHM(Math.abs(L.discretion - f.min))} h`)) : null,
-  ];
+  const table = cols.length
+    ? h('table', { class: 'fdp-table' },
+        h('thead', {}, h('tr', {}, h('th', {}), cols.map((c) => h('th', { class: c.cls }, c.label, h('small', {}, `${fmtHM(c.limit)} h`))))),
+        h('tbody', {},
+          f.firstDepMs != null ? row(`Off-block ${f.firstDepApt}`, (c) => cell(offMs(c.limit), f.firstDepApt)) : null,
+          f.sectors > 1 ? row(`${tr('Decollo', 'Take-off')} ${f.lastDepApt}`, (c) => cell(f.startMs + (c.limit - f.lastBlockMin) * 60000, f.lastDepApt)) : null,
+          row('Block-in', (c) => cell(f.startMs + c.limit * 60000, f.lastArrApt ?? f.lastDepApt)),
+          row(tr('Ritardo possibile', 'Possible delay'), margin)))
+    : h('p', { class: 'muted' }, tr('Massimo FDP non disponibile', 'Maximum FDP not available'));
+  // barra: quanto FDP è usato rispetto al massimo (tacca) e alla Cpt Discretion (fondo della barra)
+  const scale = Math.max(disc ?? 0, limitMin ?? 0, f.min) || 1;
+  const pct = (m) => `${Math.min(100, (m / scale) * 100)}%`;
+  const over = limitMin != null && f.min > limitMin;
+  const bar = h('div', { class: 'fdp-bar' },
+    h('i', { class: over ? 'over' : '', style: `width:${pct(f.min)}` }),
+    limitMin != null && disc != null ? h('span', { class: 'tick', style: `left:${pct(limitMin)}` }) : null);
+  const planned = d.planned;
+  const summary = h('div', { class: 'fdp-sum' },
+    h('div', { class: 'row spread' },
+      h('div', {}, h('div', { class: 'fdp-big' }, `${fmtHM(f.min)} h`), h('small', { class: 'muted' }, `${planned ? tr('effettivo', 'actual') + ' · ' : ''}${fmtUtc(f.startMs)} → ${fmtUtc(f.endMs ?? f.startMs + f.min * 60000)}Z`)),
+      limitMin != null ? h('div', { style: 'text-align:right' }, h('div', { class: 'fdp-big muted' }, `${tr('su', 'of')} ${fmtHM(limitMin)}`), h('small', { class: 'muted' }, kindTxt)) : null),
+    bar,
+    planned ? h('div', { class: 'fdp-plan' }, h('span', {}, tr('Programmato', 'Scheduled')), h('span', {}, `${fmtHM(planned.min)} h · ${fmtUtc(planned.startMs)} → ${fmtUtc(planned.endMs)}Z`, h('b', { class: planned.min < f.min ? 'warn' : 'ok' }, ` (${f.min >= planned.min ? '+' : '−'}${fmtHM(Math.abs(f.min - planned.min))})`))) : null);
+  const hubNote = disc != null && f.firstDepAtHub ? h('small', { class: 'fdp-note' }, tr(`Cpt Discretion da evitare a ${f.firstDepApt}: base/hub con riserve e stand-by (OMA 7.2.1).`, `Cpt Discretion to be avoided at ${f.firstDepApt}: base/hub with reserve and standby crew (OM-A 7.2.1).`)) : null;
   const tags = d.tags.map((t) => h('span', { class: 'chip warn' }, { presto: tr('Inizio presto', 'Early start'), tardi: tr('Fine tardi', 'Late finish'), notte: tr('Servizio notturno', 'Night duty') }[t] ?? t));
   if (day.flags.includes('E_FDP')) tags.unshift(h('span', { class: 'chip ext' }, 'EXTENSION'));
+  const rules = [`${sub} · ${STATE_TXT()[d.acclimatisation.state]}.`, ...d.notes];
   return h('div', { class: 'card' }, h('h2', {}, `FDP${isCabin ? '' : ' cockpit'}${d.dates[0] !== day.date ? ` · ${tr('servizio iniziato il', 'duty started on')} ${d.dates[0].slice(8)}/${d.dates[0].slice(5, 7)}` : ''}`),
-    seg, rows,
-    h('p', { class: 'muted', style: 'font-size:12.5px;margin-top:8px' }, `${sub} · ${STATE_TXT()[d.acclimatisation.state]}.`),
-    d.notes.length ? h('ul', { class: 'ftl-notes' }, d.notes.map((n) => h('li', {}, n))) : null,
+    seg, summary, table, hubNote,
+    h('small', { class: 'fdp-note' }, tr('Orari validi se il ritardo nasce dopo il check-in; se ti avvisano prima, vale il delayed reporting (OMA 7.2.2).', 'Valid if the delay arises after check-in; if you are told before reporting, delayed reporting applies (OM-A 7.2.2).')),
     tags.length ? h('div', { class: 'tagrow' }, tags) : null,
-    h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr('Indicazione dai PDF importati: non sostituisce manuale operativo e contratto.', 'Indication from the imported PDFs: it does not replace the operations manual and contract.')),
+    h('details', { class: 'fdp-rules' }, h('summary', {}, tr(`Regole applicate (${rules.length})`, `Rules applied (${rules.length})`)),
+      h('ul', { class: 'ftl-notes' }, rules.map((n) => h('li', {}, n))),
+      h('p', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, tr('Indicazione dai PDF importati: non sostituisce manuale operativo e contratto.', 'Indication from the imported PDFs: it does not replace the operations manual and contract.'))),
   );
+}
+
+// Programmato: il turno com'era prima che il servizio iniziasse (import stampati prima del check-in).
+// Dopo il volo NetLine riporta gli orari effettivi: qui si confrontano i due.
+function plannedFor(d) {
+  const pr = plannedRoster(state.imports ?? [], d.fdp?.startMs);
+  if (!pr) return null;
+  let res = null;
+  try {
+    res = analyze([...pr.days.values()], { base: state.data.pilot?.base ?? 'MXP', airports: state.data.airports, crewByDuty: state.settings.ftlCrew ?? {}, cabinRestByDuty: state.settings.ftlCabinRest ?? {}, hubs: state.settings.hubs ?? ['MXP', 'VRN', 'FCO'], role: state.settings.role, standbyDefault: state.settings.standbyDefault ?? 'other' });
+  } catch {
+    return null;
+  }
+  const pd = res?.byDate.get(d.dates[0])?.duties.find((x) => x.fdp && x.dates[0] === d.dates[0]);
+  const cmp = compareDuty(d.dates.map((x) => pr.days.get(x)).filter(Boolean), d.dates.map((x) => state.data.days.get(x)).filter(Boolean));
+  if (!pd || !cmp.changed) return null;
+  const last = d.dates.map((x) => ({ plan: pr.days.get(x), act: state.data.days.get(x) })).reverse().find((x) => x.act?.ft || x.act?.dt);
+  return { fdp: pd.fdp, cmp, ft: last ? [last.plan?.ft, last.act.ft] : null, dt: last ? [last.plan?.dt, last.act.dt] : null };
+}
+
+function plannedCard(p, day) {
+  const ms = (date, hhmm) => (date && /^\d{4}$/.test(hhmm ?? '') ? Date.parse(`${date}T${hhmm.slice(0, 2)}:${hhmm.slice(2)}:00Z`) : null);
+  const z = (hhmm) => (hhmm ? `${hhmm.slice(0, 2)}:${hhmm.slice(2)}` : '—');
+  const delta = (a, b) => {
+    if (a == null || b == null) return '';
+    let m = Math.round((b - a) / 60000);
+    if (m > 720) m -= 1440;
+    if (m < -720) m += 1440;
+    return m === 0 ? '=' : `${m > 0 ? '+' : '−'}${fmtHM(Math.abs(m))}`;
+  };
+  const rows = p.cmp.legs.filter((x) => x.leg.kind === 'flight' || x.planned).map(({ leg, planned }) => {
+    const name = leg.kind === 'flight' ? `${leg.airline ?? ''} ${leg.number}`.trim() : transportLabel(leg).name;
+    const d0 = delta(ms(planned?.date, planned?.depTime), ms(leg.date, leg.depTime));
+    return h('tr', {},
+      h('th', {}, name, h('small', {}, `${leg.dep}→${leg.arr ?? ''}`)),
+      h('td', { class: 'muted' }, planned ? [h('div', {}, `${z(planned.depTime)} →`), h('div', {}, z(planned.arrTime))] : tr('non previsto', 'not scheduled')),
+      h('td', {}, h('b', {}, h('div', {}, `${z(leg.depTime)} →`), h('div', {}, z(leg.arrTime)))),
+      h('td', { class: d0.startsWith('+') ? 'warn' : '' }, d0));
+  });
+  const pair = (label, v) => (v && v[0] && v[1] && v[0] !== v[1] ? h('tr', {}, h('th', {}, label), h('td', { class: 'muted' }, v[0]), h('td', {}, h('b', {}, v[1])), h('td', {})) : null);
+  return h('div', { class: 'card' }, h('h2', {}, tr('Programmato ed effettivo', 'Scheduled and actual')),
+    h('table', { class: 'plan-table' },
+      h('thead', {}, h('tr', {}, h('th', {}), h('th', {}, tr('Programmato', 'Scheduled')), h('th', {}, tr('Effettivo', 'Actual')), h('th', {}, tr('Ritardo', 'Delay')))),
+      h('tbody', {}, rows, pair('FT', p.ft), pair('DT', p.dt))),
+    h('small', { class: 'fdp-note' }, tr('Orari UTC. Il programmato viene dall’ultimo PDF stampato prima del check-in; l’effettivo da quello stampato dopo il volo.', 'UTC times. Scheduled comes from the last PDF printed before check-in; actual from the one printed after the flight.')));
 }
 
 function restCard(r) {
@@ -246,7 +300,13 @@ function body(day) {
     if (chip) parts.push(h('div', { class: 'ev' }, h('span', { class: 'lb' }, tr('Meteo', 'Weather'), h('small', { class: 'muted' }, stay)), h('span', { class: 'tm' }, chip)));
   }
   const ftl = state.ftl?.byDate.get(day.date);
-  for (const d of ftl?.duties ?? []) if (d.fdp) parts.push(fdpCard(d, day));
+  for (const d of ftl?.duties ?? []) {
+    if (!d.fdp) continue;
+    const p = plannedFor(d);
+    d.planned = p?.fdp ?? null;
+    if (p) parts.push(plannedCard(p, day));
+    parts.push(fdpCard(d, day));
+  }
   for (const r of ftl?.rests ?? []) parts.push(restCard(r));
   if (day.kind === 'off' && !tl.events.length) parts.push(h('p', { class: 'muted', style: 'text-align:center;margin-top:30px' }, tr('Giorno OFF', 'Day OFF')));
   if (day.kind === 'blank') parts.push(h('p', { class: 'muted', style: 'text-align:center;margin-top:30px' }, tr('Nessun servizio indicato nel PDF', 'No duty shown in the PDF')));

@@ -219,7 +219,7 @@ function analyzeDuty(duty, trip, ctx, crew, extFlag = false, cabinRestMin = null
   const lastLeg = flights.at(-1);
   const firstLeg = flights[0];
   out.fdp = {
-    startMs, endMs: fdpEndMs, min: fdpMin, sectors, lastDepMs: lastLeg.depMs, lastDepApt: lastLeg.leg.dep, lastBlockMin: Math.round((lastLeg.arrMs - lastLeg.depMs) / MIN),
+    startMs, endMs: fdpEndMs, min: fdpMin, sectors, lastDepMs: lastLeg.depMs, lastDepApt: lastLeg.leg.dep, lastArrApt: lastLeg.leg.arr, lastBlockMin: Math.round((lastLeg.arrMs - lastLeg.depMs) / MIN),
     // primo sblocco e durata programmata dal primo off-block all'ultimo block-in (voli e soste come da schedulato)
     firstDepMs: firstLeg.depMs, firstDepApt: firstLeg.leg.dep, schedSpanMin: Math.round((lastLeg.arrMs - firstLeg.depMs) / MIN),
     firstDepAtHub: (ctx.hubs ?? new Set([ctx.base])).has(firstLeg.leg.dep),
