@@ -524,3 +524,6 @@ a.btn { text-decoration: none; box-sizing: border-box; }
 .delay-form .btn { margin-top: 10px; }
 .delay-orig { margin: 10px 4px; border-top: 0; }
 .delay-field > input.delay-time { text-align: center; font-variant-numeric: tabular-nums; } .delay-field > input.delay-time.bad { border-color: var(--danger); color: var(--danger); }
+.delay-res.compact { text-align: left; padding: 10px 12px; }
+.delay-res.compact b { font-size: 15px; }
+.fdp-delayed { border: 2px solid rgba(200, 144, 46, .55); }

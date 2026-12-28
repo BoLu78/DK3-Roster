@@ -50,12 +50,16 @@ export function evaluateDelay(duty, input) {
   const moved = input.depMs != null && input.depMs !== fdp.firstDepMs;
   const shiftMs = moved ? 0 : Math.max(0, rule.finalMs - fdp.startMs);
   const blockInMs = fdp.endMs + shiftMs;
-  const maxAt = (reportMs) => duty.limitsAt(reportMs, reportMs + (blockInMs - rule.fdpStartMs))?.used ?? null;
-  const maxOriginal = maxAt(input.origMs);
-  const maxNew = maxAt(rule.finalMs);
+  const limitsAt = (reportMs) => duty.limitsAt(reportMs, reportMs + (blockInMs - rule.fdpStartMs)) ?? null;
+  const limOriginal = limitsAt(input.origMs);
+  const limNew = limitsAt(rule.finalMs);
+  const maxOriginal = limOriginal?.used ?? null;
+  const maxNew = limNew?.used ?? null;
   const maxMin = rule.maxRule === 'original' ? maxOriginal : maxOriginal == null || maxNew == null ? null : Math.min(maxOriginal, maxNew);
+  // limiti completi (anche Cpt Discretion) del check-in che decide il massimo
+  const limits = rule.maxRule === 'original' || maxNew == null || maxOriginal == null || maxOriginal <= maxNew ? limOriginal : limNew;
   const fdpMin = minutes(rule.fdpStartMs, blockInMs);
-  return { ...rule, maxOriginal, maxNew, maxMin, blockInMs, fdpMin, latestMs: maxMin == null ? null : rule.fdpStartMs + maxMin * MIN, marginMin: maxMin == null ? null : maxMin - fdpMin };
+  return { ...rule, maxOriginal, maxNew, maxMin, limits, shiftMs, blockInMs, fdpMin, latestMs: maxMin == null ? null : rule.fdpStartMs + maxMin * MIN, marginMin: maxMin == null ? null : maxMin - fdpMin };
 }
 
 // Ritardo salvato per un servizio. Se un nuovo PDF ha spostato il check-in all'orario ritardato, si ritrova lo stesso.

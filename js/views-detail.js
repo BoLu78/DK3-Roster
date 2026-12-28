@@ -4,7 +4,7 @@ import { dowName } from './util.js';
 import { state, actions, saveSettings, homeTravelMin } from './state.js';
 import { fmtHM, cabinRestOptions, cabinInflightMax, analyze } from '../src/ftl.js';
 import { plannedRoster, compareDuty } from '../src/planned.js';
-import { delayCard, delayOf, delayActive } from './delay-card.js';
+import { delayCard, delayOf, delayActive, delayedDuty } from './delay-card.js';
 import { eventName } from '../src/labels.js';
 import { wxChip } from './weather-ui.js';
 import { times, timeEl, utcText, locText } from './timefmt.js';
@@ -144,7 +144,7 @@ function fdpCard(d, day) {
   const planned = d.planned;
   const summary = h('div', { class: 'fdp-sum' },
     h('div', { class: 'row spread' },
-      h('div', {}, h('div', { class: 'fdp-big' }, `${fmtHM(f.min)} h`), h('small', { class: 'muted' }, `${planned ? tr('effettivo', 'actual') + ' · ' : ''}${fmtUtc(f.startMs)} → ${fmtUtc(f.endMs ?? f.startMs + f.min * 60000)}Z`)),
+      h('div', {}, h('div', { class: 'fdp-big' }, `${fmtHM(f.min)} h`), h('small', { class: 'muted' }, `${d.delay ? tr('previsto', 'expected') + ' · ' : planned ? tr('effettivo', 'actual') + ' · ' : ''}${fmtUtc(f.startMs)} → ${fmtUtc(f.endMs ?? f.startMs + f.min * 60000)}Z`)),
       limitMin != null ? h('div', { style: 'text-align:right' }, h('div', { class: 'fdp-big muted' }, `${tr('su', 'of')} ${fmtHM(limitMin)}`), h('small', { class: 'muted' }, kindTxt)) : null),
     bar,
     planned ? h('div', { class: 'fdp-plan' }, h('span', {}, tr('Programmato', 'Scheduled')), h('span', {}, `${fmtHM(planned.min)} h · ${fmtUtc(planned.startMs)} → ${fmtUtc(planned.endMs)}Z`, h('b', { class: planned.min < f.min ? 'warn' : 'ok' }, ` (${f.min >= planned.min ? '+' : '−'}${fmtHM(Math.abs(f.min - planned.min))})`))) : null);
@@ -152,9 +152,12 @@ function fdpCard(d, day) {
   const tags = d.tags.map((t) => h('span', { class: 'chip warn' }, { presto: tr('Inizio presto', 'Early start'), tardi: tr('Fine tardi', 'Late finish'), notte: tr('Servizio notturno', 'Night duty') }[t] ?? t));
   if (day.flags.includes('E_FDP')) tags.unshift(h('span', { class: 'chip ext' }, 'EXTENSION'));
   const rules = [`${sub} · ${STATE_TXT()[d.acclimatisation.state]}.`, ...d.notes];
-  return h('div', { class: 'card' }, h('h2', {}, `FDP${isCabin ? '' : ' cockpit'}${d.dates[0] !== day.date ? ` · ${tr('servizio iniziato il', 'duty started on')} ${d.dates[0].slice(8)}/${d.dates[0].slice(5, 7)}` : ''}`),
-    seg, summary, table, hubNote,
-    h('small', { class: 'fdp-note' }, tr('Orari validi se il ritardo nasce dopo il check-in; se ti avvisano prima, metti la spunta Delayed reporting (OMA 7.2.2).', 'Valid if the delay arises after check-in; if you are told before reporting, tick Delayed reporting (OM-A 7.2.2).')),
+  return h('div', { class: `card${d.delay ? ' fdp-delayed' : ''}` }, h('h2', {}, `FDP${isCabin ? '' : ' cockpit'}${d.dates[0] !== day.date ? ` · ${tr('servizio iniziato il', 'duty started on')} ${d.dates[0].slice(8)}/${d.dates[0].slice(5, 7)}` : ''}`,
+      d.delay ? h('span', { class: 'chip warn', style: 'margin-left:8px' }, d.delay.kind === 'unchanged' ? tr('check-in invariato, voli in ritardo', 'check-in unchanged, flights delayed') : tr('con delayed reporting', 'with delayed reporting')) : null),
+    d.delay ? null : seg, summary, table, hubNote,
+    h('small', { class: 'fdp-note' }, d.delay
+      ? tr(`Calcolato con il delayed reporting: FDP dalle ${fmtUtc(f.startMs)}Z, voli spostati dello stesso ritardo del check-in. Il ritardo possibile vale per imprevisti dopo il nuovo check-in.`, `Calculated with delayed reporting: FDP from ${fmtUtc(f.startMs)}Z, flights moved by the same delay as the check-in. The possible delay applies to events after the new check-in.`)
+      : tr('Orari validi se il ritardo nasce dopo il check-in; se ti avvisano prima, metti la spunta Delayed reporting (OMA 7.2.2).', 'Valid if the delay arises after check-in; if you are told before reporting, tick Delayed reporting (OM-A 7.2.2).')),
     tags.length ? h('div', { class: 'tagrow' }, tags) : null,
     h('details', { class: 'fdp-rules' }, h('summary', {}, tr(`Regole applicate (${rules.length})`, `Rules applied (${rules.length})`)),
       h('ul', { class: 'ftl-notes' }, rules.map((n) => h('li', {}, n))),
@@ -308,8 +311,12 @@ function body(day) {
     if (p) parts.push(plannedCard(p, day));
     // con un ritardo inserito vale il riquadro del delayed reporting: quello del turno resta richiuso, per non mostrare due orari limite
     parts.push(delayCard(d, day));
-    const card = fdpCard(d, day);
-    parts.push(delayActive(d, delayOf(d)) ? h('details', { class: 'fdp-rules delay-orig' }, h('summary', {}, tr('Calcolo del turno senza questo ritardo', 'Roster calculation without this delay')), card) : card);
+    const dd = delayActive(d, delayOf(d)) ? delayedDuty(d, delayOf(d)) : null;
+    if (dd) {
+      // una sola scheda FDP, ricalcolata con il ritardo; quella del turno si apre a richiesta
+      parts.push(fdpCard(dd, day));
+      parts.push(h('details', { class: 'fdp-rules delay-orig' }, h('summary', {}, tr('Calcolo del turno senza questo ritardo', 'Roster calculation without this delay')), fdpCard(d, day)));
+    } else parts.push(fdpCard(d, day));
   }
   for (const r of ftl?.rests ?? []) parts.push(restCard(r));
   if (day.kind === 'off' && !tl.events.length) parts.push(h('p', { class: 'muted', style: 'text-align:center;margin-top:30px' }, tr('Giorno OFF', 'Day OFF')));

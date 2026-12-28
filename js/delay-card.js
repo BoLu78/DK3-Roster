@@ -38,6 +38,27 @@ export function delayActive(d, entry) {
   return !!r && !r.error && r.kind !== 'after' && r.kind !== 'roster';
 }
 
+// Il servizio come diventa con il ritardo: stessa forma di quello del turno, così la scheda FDP
+// mostra gli stessi limiti (off-block, decollo, block-in, Cpt Discretion) già ricalcolati.
+export function delayedDuty(d, entry) {
+  const r = evaluateDelay(d, entry);
+  if (!r || r.error || r.kind === 'after' || r.kind === 'roster' || r.maxMin == null) return null;
+  const L = d.limits ?? {};
+  const discExtra = L.discretion != null && L.used != null ? L.discretion - L.used : null;
+  const discretion = r.limits?.discretion ?? (discExtra != null ? r.maxMin + discExtra : null);
+  return {
+    ...d,
+    status: 'delayed',
+    limits: { ...L, used: r.maxMin, discretion },
+    // quale tabella dà il massimo con il ritardo (base, Extension, riposo in volo)
+    limitKind: r.limits && r.maxMin === r.limits.ext && r.limits.ext !== r.limits.basic ? 'ext'
+      : r.limits && r.maxMin === r.limits.inflight && r.limits.inflight !== r.limits.basic ? 'inflight' : 'basic',
+    fdp: { ...d.fdp, startMs: r.fdpStartMs, endMs: r.blockInMs, min: r.fdpMin, firstDepMs: d.fdp.firstDepMs == null ? null : d.fdp.firstDepMs + (r.shiftMs ?? 0) },
+    delay: r,
+    planned: null,
+  };
+}
+
 export function delayCard(d, day) {
   const airports = state.data.airports;
   const apt = timezoneFor(d.ciApt, airports) ? d.ciApt : state.data.pilot?.base ?? 'MXP';
@@ -154,18 +175,11 @@ function result(r, entry, d, apt, local) {
   const row = (label, value, cls = '') => h('div', { class: `fdp-row${cls}` }, h('span', {}, label), h('b', {}, value));
   const end = r.latestMs != null ? local(r.latestMs, endApt) : null;
   const expected = local(r.blockInMs, endApt);
-  return [h('div', { class: `delay-res ${over ? 'over' : r.kind}` },
-    h('span', { class: 'chip' }, chip),
-    end ? [h('div', { class: 'lbl' }, tr('Devi finire entro', 'You must finish by')),
-      h('div', { class: 'delay-big' }, end.time, h('small', {}, ' LT')),
-      h('div', { class: 'muted' }, `${dayLabel(end.localDate)} · ${fmtUtc(r.latestMs)}Z · block-in ${endApt}`)]
-      : h('p', { class: 'muted' }, tr('Massimo FDP non disponibile', 'Maximum FDP not available'))),
-  row(tr('L’FDP parte alle', 'FDP starts at'), `${at(r.fdpStartMs)} LT`),
-  row(tr('FDP massimo', 'Maximum FDP'), hm(r.maxMin)),
-  row(tr('Fine prevista', 'Expected finish'), `${end && expected.localDate !== end.localDate ? `${dayLabel(expected.localDate)} · ` : ''}${expected.time} LT`),
-  r.marginMin != null ? row(tr('Margine', 'Margin'), `${over ? '−' : ''}${fmtHM(Math.abs(r.marginMin))} h`, ` gap ${over ? 'over' : r.marginMin < 30 ? 'warn' : 'ok'}`) : null,
-  h('ul', { class: 'ftl-notes delay-why' }, why.map((x) => h('li', {}, x))),
-  h('small', { class: 'fdp-note' }, tr('Fine prevista: voli spostati dello stesso ritardo del check-in. Fonte: OMA 7.2.2.', 'Expected finish: flights moved by the same delay as the check-in. Source: OM-A 7.2.2.'))];
+  return [h('div', { class: `delay-res compact ${over ? 'over' : r.kind}` },
+    h('div', {}, h('span', { class: 'chip' }, chip),
+      h('b', {}, tr(` FDP dalle ${at(r.fdpStartMs)} LT · massimo ${hm(r.maxMin)}`, ` FDP from ${at(r.fdpStartMs)} LT · maximum ${hm(r.maxMin)}`))),
+    h('ul', { class: 'ftl-notes delay-why' }, why.map((x) => h('li', {}, x))),
+    h('small', { class: 'fdp-note' }, tr('Limiti nella scheda FDP qui sotto, già calcolati con questo ritardo (voli spostati dello stesso ritardo del check-in). Fonte: OMA 7.2.2.', 'Limits in the FDP card below, already calculated with this delay (flights moved by the same delay as the check-in). Source: OM-A 7.2.2.')))];
 }
 
 const hm = (min) => (min == null ? '—' : `${fmtHM(min)} h`);
