@@ -1,9 +1,7 @@
-// "Altro": cronologia, export .ics, impostazioni, backup, informazioni.
-import { h, fmtDayShort, fmtDayLong, fmtMonth, safeStorage } from './util.js';
-import { state, actions, saveSettings, monthKeys, homeTravelMin } from './state.js';
+// "Altro": cronologia, impostazioni, backup, informazioni.
+import { h, fmtDayShort, fmtDayLong, fmtMonth, mmToHm } from './util.js';
+import { state, actions, saveSettings, homeTravelMin, guaranteedMin } from './state.js';
 import { checkTotals } from '../src/parser.js';
-import { buildIcs } from '../src/ics.js';
-import { buildFamilyIcs } from '../src/family.js';
 import { deleteImport, clearImports, replaceImports, putImport, allImports } from './db.js';
 import { VERSION } from './version.js';
 import { refreshWeather, clearWeather } from './weather-ui.js';
@@ -94,32 +92,6 @@ function hubsCard(s) {
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Se il primo volo parte da un hub, nel riquadro FDP la Cpt Discretion compare con l’avviso “da evitare”: lì ci sono riserve e stand-by (OMA 7.2.1).', 'If the first flight departs from a hub, the FDP box shows Cpt Discretion with a “to be avoided” warning: reserve and standby crew are available there (OM-A 7.2.1).')));
 }
 
-// ---- export .ics: ricordo degli eventi già esportati (per aggiornarli e annullare quelli spariti)
-const icsStore = safeStorage();
-const icsKey = (format) => `dk3-ics-${format}`;
-function loadExported(format) {
-  try {
-    return JSON.parse(icsStore.getItem(icsKey(format)) ?? '{}');
-  } catch {
-    return {};
-  }
-}
-function saveExported(format, emitted) {
-  try {
-    icsStore.setItem(icsKey(format), JSON.stringify(emitted));
-  } catch {
-    // memoria piena o non disponibile: il prossimo export non potrà annullare i servizi spariti
-  }
-}
-// versione del roster esportato: l'import più recente che copre il periodo
-function rosterVersion(from, to) {
-  const imps = state.imports.filter((i) => (!to || i.roster.meta.periodStart <= to) && (!from || i.roster.meta.periodEnd >= from));
-  const p = imps.map((i) => i.roster.meta.printedAt).filter(Boolean).sort().at(-1);
-  if (!p) return null;
-  const [d, t] = p.split('T');
-  return { text: tr(`Roster stampato il ${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} alle ${t?.slice(0, 5) ?? ''}`, `Roster printed on ${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} at ${t?.slice(0, 5) ?? ''}`), tag: `${d.slice(8, 10)}${d.slice(5, 7)}-${(t ?? '').slice(0, 5).replace(':', '')}` };
-}
-
 // ---- schermata Altro
 export function renderMore(view) {
   const imports = [...state.imports].sort((a, b) => b.importedAt.localeCompare(a.importedAt));
@@ -136,22 +108,7 @@ export function renderMore(view) {
   });
   parts.push(h('div', { class: 'card' }, h('h2', {}, 'Lingua / Language'),
     h('label', { class: 'field' }, h('span', {}, 'App in inglese / English'), en),
-    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Menu, pulsanti, note FTL ed export del calendario in inglese. I testi del PDF (hotel, note) restano come sono.', 'Menus, buttons, FTL notes and calendar export in English. Text from the PDF (hotels, remarks) stays as it is.'))));
-
-  // ruolo e stand-by predefinito
-  const roleSel = h('select', { 'aria-label': tr('Ruolo', 'Role') },
-    h('option', { value: '', selected: !s.role }, tr('Non scelto', 'Not chosen')),
-    h('option', { value: 'pilot', selected: s.role === 'pilot' }, tr('Pilota', 'Pilot')),
-    h('option', { value: 'cabin', selected: s.role === 'cabin' }, tr('Assistente di volo', 'Cabin crew')));
-  roleSel.addEventListener('change', () => { s.role = roleSel.value || null; saveSettings(); actions.ftlChanged(); });
-  const sbySel = h('select', { 'aria-label': tr('Tipo di stand-by predefinito', 'Default standby type') },
-    h('option', { value: 'other', selected: s.standbyDefault !== 'airport' }, tr('Non aeroportuale (25%, max 16 h)', 'Other (25%, max 16 h)')),
-    h('option', { value: 'airport', selected: s.standbyDefault === 'airport' }, tr('Aeroportuale (100%, max 10 h)', 'Airport (100%, max 10 h)')));
-  sbySel.addEventListener('change', () => { s.standbyDefault = sbySel.value; saveSettings(); actions.ftlChanged(); });
-  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Ruolo e regole', 'Role and rules')),
-    h('label', { class: 'field' }, h('span', {}, tr('Ruolo', 'Role')), roleSel),
-    h('label', { class: 'field' }, h('span', {}, tr('Stand-by senza tipo chiaro', 'Standby with unclear type')), sbySel),
-    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Percentuali e massimi sono il conteggio duty dello stand-by. Se il PDF distingue lo stand-by aeroportuale, l’app usa quel tipo; altrimenti vale questa scelta. Per gli assistenti la soglia è 50 ore come per i piloti, ma i dettagli del contratto cabina restano da confermare.', 'Percentages and maxima are how standby counts as duty. If the PDF marks airport standby, the app uses that type; otherwise this choice applies. Cabin crew also have the 50-hour threshold, but cabin contract details still need confirmation.'))));
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Menu, pulsanti e note FTL in inglese. I testi del PDF (hotel, note) restano come sono.', 'Menus, buttons and FTL notes in English. Text from the PDF (hotels, remarks) stays as it is.'))));
 
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Guida rapida e novità', 'Quick guide and what’s new')),
     h('details', { class: 'howto' }, h('summary', {}, tr('Come si usa', 'How to use it')),
@@ -162,6 +119,9 @@ export function renderMore(view) {
         h('li', {}, tr('Fai ogni tanto un backup da qui sotto e conservalo dove tieni i documenti importanti.', 'Make a backup below from time to time and keep it with your important documents.')))),
     h('details', { class: 'howto' }, h('summary', {}, tr(`Novità versione ${VERSION}`, `What’s new in ${VERSION}`)),
       h('ul', {},
+        h('li', {}, tr('Ore minime garantite a scelta in Altro → Contratto e ruolo (standard 50 h).', 'Guaranteed hours can be chosen in More → Contract and role (standard 50 h).')),
+        h('li', {}, tr('Stand-by: nel dettaglio del giorno c’è la verifica (durata, quanto conta come servizio, fino a che ora una chiamata non riduce l’FDP).', 'Standby: the day details show a check (duration, how much counts as duty, until when a call-out does not reduce the FDP).')),
+        h('li', {}, tr('Tolto l’export nel Calendario (.ics), che creava doppioni.', 'Calendar export (.ics) removed: it created duplicates.')),
         h('li', {}, tr('Delayed reporting (OMA 7.2.2): nel dettaglio del giorno metti la spunta, scrivi l’ora dell’avviso e il nuovo check-in e vedi inizio FDP, massimo e ora entro cui finire.', 'Delayed reporting (OM-A 7.2.2): in the day details tick the box, enter the time you were told and the new check-in to see FDP start, maximum and the time to finish by.')),
         h('li', {}, tr('Visita medica (RAD) riconosciuta dal PDF con orari e luogo: non è riposo né servizio e non entra in FT, DT o soglia 50 ore; avviso se il giorno prima non è libero locale.', 'Medical checks (RAD) recognised from the PDF with time and place: neither rest nor duty, outside FT, DT and the 50-hour threshold; warning if the day before is not a local day off.')),
         h('li', {}, tr('Soglia 50 ore più chiara in Statistiche: formula esplicita (50:00 − giorni ferie/malattia × 1:40) e DH al 50% con i mezzi minuti esatti.', 'Clearer 50-hour threshold in Statistics: explicit formula (50:00 − leave/sick days × 1:40) and DH at 50% with exact half minutes.')),
@@ -197,62 +157,6 @@ export function renderMore(view) {
     }), imports.length > 2 ? h('button', { class: 'more-link', onclick: () => { view.allImports = !view.allImports; actions.refresh(); } }, view.allImports ? tr('Mostra solo gli ultimi 2', 'Show only the last 2') : tr(`Mostra tutti (${imports.length})`, `Show all (${imports.length})`)) : null));
   }
 
-  // export .ics (un'unica scheda: formato completo oppure semplice per la famiglia)
-  const keys = monthKeys();
-  if (keys.length) {
-    const format = h('select', {}, h('option', { value: 'full', selected: s.icsFormat !== 'family' }, tr('Completo', 'Full')), h('option', { value: 'family', selected: s.icsFormat === 'family' }, tr('Famiglia', 'Family')));
-    const scope = h('select', {}, h('option', { value: 'all', selected: s.icsScope === 'all' }, tr('Voli e servizi', 'Flights and duties')), h('option', { value: 'flights', selected: s.icsScope === 'flights' }, tr('Solo voli', 'Flights only')));
-    const month = h('select', {}, h('option', { value: '' }, tr('Tutti i mesi', 'All months')), keys.map((k) => h('option', { value: k, selected: k === state.month }, fmtMonth(k))));
-    const alarm = h('select', {}, [[0, tr('Nessuno', 'None')], [60, tr('1 ora prima', '1 hour before')], [120, tr('2 ore prima', '2 hours before')], [180, tr('3 ore prima', '3 hours before')], [720, tr('12 ore prima', '12 hours before')]].map(([v, l]) => h('option', { value: v, selected: s.icsAlarm === v }, l)));
-    const fnum = h('input', { type: 'checkbox', checked: s.familyFlightNumbers });
-    const rowScope = h('label', { class: 'field' }, h('span', {}, tr('Cosa', 'What')), scope);
-    const rowAlarm = h('label', { class: 'field' }, h('span', {}, tr('Promemoria', 'Reminder')), alarm);
-    const rowNum = h('label', { class: 'field' }, h('span', {}, tr('Mostra i numeri di volo', 'Show flight numbers')), fnum);
-    const note = h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' });
-    const sync = () => {
-      const fam = format.value === 'family';
-      rowScope.hidden = rowAlarm.hidden = fam;
-      rowNum.hidden = !fam;
-      note.textContent = fam
-        ? tr('Per chi vive con te: “🏠 A casa” nei giorni liberi, “✈ MXP → FUE → MXP” con gli orari, “🛏 Notte a …” fuori casa. Include rotte, orari e, nelle notti fuori, nome e telefono dell’hotel: condividilo solo con chi vuoi.', 'For the people you live with: “🏠 Home” on days off, “✈ MXP → FUE → MXP” with times, “🛏 Night in …” away. It includes routes, times and, on nights away, the hotel name and phone: share it only with people you choose.')
-        : tr('Gli eventi vanno dal check-in al check-out in orario UTC: il Calendario li mostra nell’ora locale del telefono. Nelle note ci sono orari UTC e locali, FT, DT e hotel.', 'Events run from check-in to check-out in UTC: Calendar shows them in the phone’s local time. Notes include UTC and local times, FT, DT and hotel.');
-    };
-    format.addEventListener('change', sync);
-    sync();
-    parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Esporta nel Calendario (.ics)', 'Export to Calendar (.ics)')),
-      h('label', { class: 'field' }, h('span', {}, tr('Formato', 'Format')), format), rowScope, h('label', { class: 'field' }, h('span', {}, tr('Periodo', 'Period')), month), rowAlarm, rowNum,
-      h('button', { class: 'btn', onclick: () => {
-        s.icsFormat = format.value;
-        s.icsScope = scope.value;
-        s.icsAlarm = Number(alarm.value);
-        s.familyFlightNumbers = fnum.checked;
-        saveSettings();
-        const m = month.value;
-        const days = [...state.data.days.values()].sort((a, b) => a.date.localeCompare(b.date));
-        const range = { from: m ? `${m}-01` : null, to: m ? `${m}-31` : null };
-        const fam = format.value === 'family';
-        const ver = rosterVersion(range.from, range.to);
-        const common = { ...range, version: ver?.text ?? '', previous: loadExported(format.value) };
-        const { text, count, emitted, cancelled } = fam
-          ? buildFamilyIcs(days, state.data.airports, { base: state.data.pilot?.base ?? 'MXP', ...common, flightNumbers: fnum.checked })
-          : buildIcs(days, state.data.airports, { scope: scope.value, ...common, alarmMinutes: Number(alarm.value) });
-        if (!count && !cancelled) return actions.toast(tr('Niente da esportare', 'Nothing to export'));
-        download(`${fam ? tr('Turni-famiglia', 'Roster-family') : 'DK3-Roster'}${m ? '-' + m : ''}${ver ? tr('-stampato-', '-printed-') + ver.tag : ''}.ics`, text, 'text/calendar');
-        saveExported(format.value, emitted);
-        actions.toast(tr(`${count} eventi pronti${cancelled ? ` · ${cancelled} annullat${cancelled === 1 ? 'o' : 'i'}` : ''}`, `${count} events ready${cancelled ? ` · ${cancelled} cancelled` : ''}`));
-      } }, tr('Esporta .ics', 'Export .ics')),
-      note,
-      h('p', { class: 'muted', style: 'font-size:13px' }, tr('Per metterlo nel Calendario: scegli “Mail” e invia il file a te stesso, apri l’allegato e tocca “Aggiungi tutti” scegliendo il calendario.', 'To add it to Calendar: choose “Mail” and send the file to yourself, open the attachment and tap “Add All”, choosing the calendar.')),
-      h('details', { class: 'howto' }, h('summary', {}, tr('Aggiornare il calendario senza doppioni', 'Updating the calendar without duplicates')),
-        h('p', {}, tr('Un file .ics può aggiungere e aggiornare eventi, ma il Calendario non cancella mai da solo quelli vecchi. Il modo sicuro al 100% è un calendario dedicato ai turni, da rifare a ogni nuova versione:', 'An .ics file can add and update events, but Calendar never deletes old ones by itself. The 100% safe way is a calendar dedicated to the roster, recreated for every new version:')),
-        h('ol', {},
-          h('li', {}, h('b', {}, tr('La prima volta: ', 'The first time: ')), tr('crea un calendario nuovo solo per i turni (es. “Turni Luca”) e importa il file lì dentro.', 'create a new calendar just for the roster (e.g. “Luca roster”) and import the file into it.')),
-          h('li', {}, h('b', {}, tr('A ogni nuova versione: ', 'For every new version: ')), tr('cancella quel calendario (sparisce tutto il vecchio in un colpo), creane uno con lo stesso nome e importa il file nuovo.', 'delete that calendar (everything old disappears at once), create one with the same name and import the new file.'))),
-        h('p', {}, h('b', {}, 'iPhone: '), tr('Calendario → Calendari → “Aggiungi calendario”; per cancellarlo: tocca la “i” accanto al nome → “Elimina calendario”. Aprendo il file .ics scegli quel calendario prima di “Aggiungi tutti”.', 'Calendar → Calendars → “Add Calendar”; to delete it: tap the “i” next to its name → “Delete Calendar”. When opening the .ics file, choose that calendar before “Add All”.')),
-        h('p', {}, h('b', {}, tr('Google Calendar (dal computer): ', 'Google Calendar (on a computer): ')), tr('Impostazioni → “Aggiungi calendario” → “Crea nuovo calendario”; poi “Importa ed esporta” → scegli il file e il calendario dei turni. Per cancellarlo: Impostazioni del calendario → “Elimina”.', 'Settings → “Add calendar” → “Create new calendar”; then “Import & export” → choose the file and the roster calendar. To delete it: calendar settings → “Delete”.')),
-        h('p', {}, tr('Se non lo rifai, l’app aiuta comunque: ogni giorno ha il suo evento fisso (un giorno diventato libero diventa “OFF”), i servizi spariti arrivano come “Annullato” e in ogni evento c’è la data di stampa del roster. Apple Calendar di solito aggiorna gli eventi; Google spesso tiene la versione vecchia: lì serve il calendario dedicato.', 'If you don’t recreate it, the app still helps: every day has its own fixed event (a day that becomes free turns into “OFF”), removed duties arrive as “Cancelled” and every event shows the roster print date. Apple Calendar usually updates events; Google often keeps the old version: there the dedicated calendar is needed.')))));
-  }
-
   // partenza da casa
   const travel = h('input', { type: 'number', min: 0, max: 600, step: 5, value: homeTravelMin(), inputmode: 'numeric' });
   travel.addEventListener('change', () => {
@@ -283,12 +187,29 @@ export function renderMore(view) {
     s.weatherOn ? h('button', { class: 'btn secondary', style: 'margin-top:8px', onclick: async () => { actions.toast(tr('Aggiorno il meteo…', 'Updating weather…')); await refreshWeather({ force: true }); actions.refresh(); } }, tr('Aggiorna ora', 'Update now')) : null,
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Spento di default. Se acceso, l’app chiede a Open-Meteo (gratuito, senza account) la previsione per i luoghi dei tuoi servizi dei prossimi 15 giorni. Nella richiesta ci sono coordinate degli aeroporti e date; Open-Meteo vede anche il tuo indirizzo IP e può ricavare luoghi e date dei servizi. Nessun nome, volo o hotel viene inviato. Non sostituisce METAR e TAF.', 'Off by default. When on, the app asks Open-Meteo (free, no account) for the forecast at your duty locations for the next 15 days. The request contains airport coordinates and dates; Open-Meteo also sees your IP address and can infer duty places and dates. No names, flights or hotels are sent. It does not replace METAR and TAF.'))));
 
-  // soglia 50 ore in Statistiche (contratto piloti)
+  // contratto e ruolo: ruolo, minimo garantito del mese, scheda in Statistiche
+  const roleSel = h('select', { 'aria-label': tr('Ruolo', 'Role') },
+    h('option', { value: '', selected: !s.role }, tr('Non scelto', 'Not chosen')),
+    h('option', { value: 'pilot', selected: s.role === 'pilot' }, tr('Pilota', 'Pilot')),
+    h('option', { value: 'cabin', selected: s.role === 'cabin' }, tr('Assistente di volo', 'Cabin crew')));
+  roleSel.addEventListener('change', () => { s.role = roleSel.value || null; saveSettings(); actions.ftlChanged(); });
+  const gh = h('input', { type: 'number', min: 1, max: 150, step: 1, value: guaranteedMin() / 60, inputmode: 'numeric', style: 'width:5em;text-align:right' });
+  for (const ev of ['focus', 'click']) gh.addEventListener(ev, () => setTimeout(() => gh.select(), 0));
+  gh.addEventListener('change', () => {
+    const n = Math.round(Number(gh.value));
+    s.guaranteedHours = Number.isFinite(n) && n >= 1 && n <= 150 ? n : 50;
+    gh.value = s.guaranteedHours;
+    saveSettings();
+    actions.refresh();
+  });
   const c50 = h('input', { type: 'checkbox', checked: s.contract50 !== false });
   c50.addEventListener('change', () => { s.contract50 = c50.checked; saveSettings(); });
-  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Soglia 50 ore', '50-hour threshold')),
+  const perDay = mmToHm(Math.round(guaranteedMin() / 30));
+  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Contratto e ruolo', 'Contract and role')),
+    h('label', { class: 'field' }, h('span', {}, tr('Ruolo', 'Role')), roleSel),
+    h('label', { class: 'field' }, h('span', {}, tr('Ore minime garantite al mese', 'Guaranteed hours per month')), h('span', {}, gh, ' h')),
     h('label', { class: 'field' }, h('span', {}, tr('Mostra in Statistiche', 'Show in Statistics')), c50),
-    h('p', { class: 'muted', style: 'font-size:13px;margin-top:4px' }, tr(s.role === 'cabin' ? 'Soglia 50 ore anche per la cabina (dettagli contratto cabina da confermare): quanto manca' : 'Contratto: quanto manca alle 50 ore del mese (meno 1h40 per ogni giorno di ferie o malattia) e quante ore sono oltre.', 'Pilot contract: how far you are from the month’s 50 hours (minus 1h40 per day of leave or sickness) and how many hours are over.'))));
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:4px' }, tr(`Standard 50 h. Statistiche mostra quanto manca al minimo del mese e quante ore sono oltre. Il minimo scende di 1/30 (${perDay}) per ogni giorno di ferie o malattia.`, `Standard 50 h. Statistics shows how far you are from the month’s minimum and how many hours are over. The minimum drops by 1/30 (${perDay}) for each day of leave or sickness.`))));
 
   // soglie scadenze
   const warn = h('input', { type: 'number', min: 1, max: 365, value: s.warn, inputmode: 'numeric' });

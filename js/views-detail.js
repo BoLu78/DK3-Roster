@@ -174,7 +174,7 @@ function plannedFor(d) {
   if (!pr) return null;
   let res = null;
   try {
-    res = analyze([...pr.days.values()], { base: state.data.pilot?.base ?? 'MXP', airports: state.data.airports, crewByDuty: state.settings.ftlCrew ?? {}, cabinRestByDuty: state.settings.ftlCabinRest ?? {}, hubs: state.settings.hubs ?? ['MXP', 'VRN', 'FCO'], role: state.settings.role, standbyDefault: state.settings.standbyDefault ?? 'other' });
+    res = analyze([...pr.days.values()], { base: state.data.pilot?.base ?? 'MXP', airports: state.data.airports, crewByDuty: state.settings.ftlCrew ?? {}, cabinRestByDuty: state.settings.ftlCabinRest ?? {}, hubs: state.settings.hubs ?? ['MXP', 'VRN', 'FCO'], role: state.settings.role });
   } catch {
     return null;
   }
@@ -210,6 +210,33 @@ function plannedCard(p, day) {
       h('thead', {}, h('tr', {}, h('th', {}), h('th', {}, tr('Programmato', 'Scheduled')), h('th', {}, tr('Effettivo', 'Actual')), h('th', {}, tr('Ritardo', 'Delay')))),
       h('tbody', {}, rows, pair('FT', p.ft), pair('DT', p.dt))),
     h('small', { class: 'fdp-note' }, tr('Orari UTC. Il programmato viene dall’ultimo PDF stampato prima del check-in; l’effettivo da quello stampato dopo il volo.', 'UTC times. Scheduled comes from the last PDF printed before check-in; actual from the one printed after the flight.')));
+}
+
+// Verifica dello stand-by (OMA 7.1.11): stesse regole per piloti e cabina, tipo letto dal PDF.
+function standbyCard(sb, day) {
+  const apt = sb.type === 'airport';
+  const ref = day.date;
+  const typeTxt = apt ? tr('Aeroportuale', 'Airport') : tr('Non aeroportuale', 'Other (home/hotel)');
+  const over = !sb.ok;
+  const rows = [
+    h('div', { class: 'fdp-row' }, h('span', {}, tr('Tipo', 'Type'), h('small', {}, sb.fromPdf ? tr('dal PDF', 'from the PDF') : tr('il PDF non indica aeroportuale', 'the PDF does not say airport'))), h('b', {}, typeTxt)),
+    h('div', { class: `fdp-row gap ${over ? 'over' : 'ok'}` }, h('span', {}, tr('Durata', 'Duration'), h('small', {}, tr(`massimo ${fmtHM(sb.maxMin)} h`, `maximum ${fmtHM(sb.maxMin)} h`))), h('b', {}, `${fmtHM(sb.durMin)} h ${over ? '✗' : '✓'}`)),
+    h('div', { class: 'fdp-row' }, h('span', {}, tr('Conta come servizio', 'Counts as duty'), h('small', {}, tr(`${Math.round(sb.dutyFactor * 100)}% della durata`, `${Math.round(sb.dutyFactor * 100)}% of the duration`))), h('b', {}, `${fmtHM(sb.countedMin)} h`)),
+  ];
+  if (sb.freeUntilMs != null) rows.push(h('div', { class: 'fdp-row' }, h('span', {}, tr('Chiamata senza riduzione FDP', 'Call-out without FDP reduction'), h('small', {}, apt ? tr('4 h di stand-by', '4 h of standby') : tr('6 h di stand-by, senza contare le 23–07 locali se inizia in quella fascia', '6 h of standby, not counting 23–07 local if it starts in that band'))), h('b', {}, tr('entro ', 'until '), timeEl(times(sb.freeUntilMs, sb.airport, ref)))));
+  else rows.push(h('div', { class: 'fdp-row' }, h('span', {}, tr('Chiamata senza riduzione FDP', 'Call-out without FDP reduction')), h('b', {}, tr('per tutto lo stand-by', 'for the whole standby'))));
+  let calledTxt;
+  if (sb.called) {
+    const c = sb.called;
+    calledTxt = h('div', { class: `fdp-row gap ${c.reductionMin > 0 || c.capExceeded ? 'warn' : 'ok'}` },
+      h('span', {}, tr('Servizio da questo stand-by', 'Duty from this standby'), h('small', {}, tr(`check-in dopo ${fmtHM(c.elapsedMin)} h di stand-by`, `report after ${fmtHM(c.elapsedMin)} h of standby`))),
+      h('b', {}, c.reductionMin > 0 ? tr(`FDP −${fmtHM(c.reductionMin)}`, `FDP −${fmtHM(c.reductionMin)}`) : tr('nessuna riduzione', 'no reduction')));
+  }
+  const note = apt
+    ? tr('Se ti chiamano: il massimo FDP scende del tempo di stand-by oltre le 4 h, e stand-by + FDP non superano 16 h. Il calcolo del servizio è nella sua scheda FDP.', 'If called out: the maximum FDP drops by the standby time beyond 4 h, and standby + FDP may not exceed 16 h. The duty calculation is in its FDP card.')
+    : tr('Se ti chiamano: il massimo FDP scende del tempo di stand-by oltre le 6 h (8 h con riposo in volo). Il calcolo del servizio è nella sua scheda FDP.', 'If called out: the maximum FDP drops by the standby time beyond 6 h (8 h with in-flight rest). The duty calculation is in its FDP card.');
+  return h('div', { class: 'card' }, h('h2', {}, tr('Verifica stand-by', 'Standby check')), rows, calledTxt ?? null,
+    h('small', { class: 'fdp-note' }, note, ' ', tr('Fonte: OMA 7.1.11.', 'Source: OM-A 7.1.11.')));
 }
 
 function restCard(r) {
@@ -297,7 +324,7 @@ function body(day) {
       h('span', { class: 'hc-txt' }, h('b', {}, tr('Equipaggio', 'Crew')), h('small', { class: 'muted' }, tr(`${crewCount(day)} persone in servizio`, `${crewCount(day)} people on duty`))),
       h('span', { class: 'chev' }, '›')));
   }
-  if (day.kind === 'medical') parts.push(h('p', { class: 'muted', style: 'margin:6px 4px 0;font-size:13px' }, tr('Visita medica: non conta come riposo né come servizio e non entra in FT, DT o soglia 50 ore. Il giorno prima deve essere un giorno locale libero.', 'Medical check: it counts as neither rest nor duty and does not enter FT, DT or the 50-hour threshold. The day before must be a local day off.')));
+  if (day.kind === 'medical') parts.push(h('p', { class: 'muted', style: 'margin:6px 4px 0;font-size:13px' }, tr('Visita medica: non conta come riposo né come servizio e non entra in FT, DT o minimo garantito. Il giorno prima deve essere un giorno locale libero.', 'Medical check: it counts as neither rest nor duty and does not enter FT, DT or the guaranteed minimum. The day before must be a local day off.')));
   if (day.notes.length) parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Note', 'Notes')), day.notes.map((n) => h('div', {}, n))));
   // giorno senza voli ma con hotel (pernottamento): meteo del luogo
   const stay = day.hotel?.airport;
@@ -320,6 +347,7 @@ function body(day) {
       parts.push(h('details', { class: 'fdp-rules delay-orig' }, h('summary', {}, tr('Calcolo del turno senza questo ritardo', 'Roster calculation without this delay')), fdpCard(d, day)));
     } else parts.push(fdpCard(d, day));
   }
+  for (const sb of (state.ftl?.standbys ?? []).filter((x) => x.date === day.date && x.type !== 'reserve')) parts.push(standbyCard(sb, day));
   for (const r of ftl?.rests ?? []) parts.push(restCard(r));
   if (day.kind === 'off' && !tl.events.length) parts.push(h('p', { class: 'muted', style: 'text-align:center;margin-top:30px' }, tr('Giorno OFF', 'Day OFF')));
   if (day.kind === 'blank') parts.push(h('p', { class: 'muted', style: 'text-align:center;margin-top:30px' }, tr('Nessun servizio indicato nel PDF', 'No duty shown in the PDF')));

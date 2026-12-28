@@ -279,3 +279,26 @@ test('E_FDP: massimo 2 estensioni in 7 giorni', () => {
   r = analyze([mk('2026-10-08'), mk('2026-10-10'), mk('2026-10-16')], { base: 'MXP', airports: AP });
   assert.ok(!r.issues.some((i) => /in 7 giorni: massimo 2/.test(i.text)));
 });
+
+test('verifica stand-by: durata, conteggio come servizio, chiamata senza riduzione e servizio da stand-by', () => {
+  // stand-by non aeroportuale 06:00-18:00Z (08:00-20:00 locali), chiamato: check-in 13:00Z
+  const sby = { date: '2026-10-02', dow: 'Fri', kind: 'standby', code: 'STAND-BY', airport: 'MXP', window: { start: '0600', end: '1800' }, legs: [], flags: [], notes: [], ft: '00:00', dt: '00:00' };
+  const duty = day('2026-10-02', [flight('1', 'MXP', 'RMF', '1400', '1800')], '1300', '1830');
+  let r = analyze([sby], { base: 'MXP', airports: AIRPORTS });
+  const s = r.standbys[0];
+  assert.equal(s.type, 'other');
+  assert.equal(s.fromPdf, false);
+  assert.equal(s.durMin, m(12));
+  assert.equal(s.maxMin, m(16));
+  assert.equal(s.ok, true);
+  assert.equal(s.countedMin, m(3)); // 25%
+  assert.equal(s.freeUntilMs, Date.parse('2026-10-02T12:00:00Z')); // 6 h dopo l'inizio
+  assert.equal(s.called, null);
+  // stand-by aeroportuale di 11 h: oltre il massimo di 10 h
+  const apt = { ...sby, standbyType: 'airport', window: { start: '0600', end: '1700' } };
+  r = analyze([apt], { base: 'MXP', airports: AIRPORTS });
+  assert.equal(r.standbys[0].fromPdf, true);
+  assert.equal(r.standbys[0].ok, false);
+  assert.equal(r.standbys[0].countedMin, m(11));
+  assert.equal(r.standbys[0].freeUntilMs, Date.parse('2026-10-02T10:00:00Z'));
+});

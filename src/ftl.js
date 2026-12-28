@@ -719,8 +719,34 @@ export function analyze(days, options) {
     if (disruptive >= 4 && (merged[i].toMs - merged[i].fromMs) / HOUR < 60) add('warn', isoDate(merged[i].fromMs), tr(`${disruptive} servizi notte/presto/tardi: il recupero successivo dovrebbe essere di 60 h`, `${disruptive} night/early/late duties: the next recovery rest should be 60 h`));
   }
 
+  // Verifica di ogni stand-by (OMA 7.1.11): durata, quanto conta come servizio, fino a quando
+  // una chiamata non riduce il massimo FDP, e il servizio eventualmente nato dallo stand-by.
+  const standbys = standbyWindows.map((sb) => {
+    const durMin = Math.round((sb.endMs - sb.startMs) / MIN);
+    const fromPdf = sorted.find((d) => d.date === sb.date)?.standbyType != null;
+    const threshold = sb.type === 'airport' ? 240 : 360;
+    // primo minuto in cui la chiamata riduce il massimo FDP (le ore 23-07 locali non contano se lo stand-by inizia in fascia)
+    let freeUntilMs = null;
+    if (sb.type === 'airport') freeUntilMs = sb.startMs + threshold * MIN;
+    else {
+      for (let ms = sb.startMs; ms <= sb.endMs; ms += MIN) {
+        const elapsed = Math.round((ms - sb.startMs) / MIN);
+        if (standbyReductionMin(sb.type, elapsed, { protectedMin: protectedMin(sb, ms) }) > 0) { freeUntilMs = ms - MIN; break; }
+      }
+    }
+    if (freeUntilMs != null && freeUntilMs > sb.endMs) freeUntilMs = null;
+    const called = duties.find((d) => d.standbyBefore?.date === sb.date) ?? null;
+    return {
+      date: sb.date, type: sb.type, fromPdf, airport: sb.airport, startMs: sb.startMs, endMs: sb.endMs, durMin,
+      maxMin: standbyMaxMin(sb.type), ok: durMin <= standbyMaxMin(sb.type),
+      dutyFactor: standbyDutyFactor(sb.type), countedMin: Math.round(durMin * standbyDutyFactor(sb.type)),
+      thresholdMin: threshold, freeUntilMs,
+      called: called ? { date: called.dates[0], startMs: called.startMs, elapsedMin: called.standbyBefore.elapsedMin, reductionMin: called.standbyBefore.reductionMin, capExceeded: !!called.airportStandbyCapExceeded } : null,
+    };
+  });
+
   issues.sort((a, b) => a.date.localeCompare(b.date) || (a.severity === 'bad' ? -1 : 1));
-  return { duties, rests, cumulative, freeByMonth, recoveries: merged, issues, byDate: indexByDate(duties, rests) };
+  return { duties, rests, cumulative, freeByMonth, recoveries: merged, issues, standbys, byDate: indexByDate(duties, rests) };
 }
 
 function addDay(iso) {

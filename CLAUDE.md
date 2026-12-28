@@ -62,7 +62,7 @@ Il repository è pubblico. Non devono mai finire in git:
 - Statistiche FT/DT e confronto con i totali stampati nel PDF.
 - Scadenze Recurrent Training/Checks con avviso.
 - Al re-import: evidenziare cosa è cambiato rispetto alla versione precedente.
-- Export `.ics`.
+- Niente export `.ics`: tolto il 28 dic 2026 su richiesta dell'utente (creava doppioni nel calendario).
 
 ## Test
 
