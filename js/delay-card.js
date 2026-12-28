@@ -12,6 +12,18 @@ const DAY = 86400000;
 const HOUR = 3600000;
 const drafts = new Map(); // orari ancora incompleti, per servizio
 
+// "1500", "930", "15:00", "15.00" -> "15:00"; vuoto -> null; non valido -> undefined
+export function parseHhmm(text) {
+  const t = String(text ?? '').trim();
+  if (!t) return null;
+  const m = /^(\d{1,2})[:.,h ]?(\d{2})$/.exec(t);
+  if (!m) return undefined;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh > 23 || mm > 59) return undefined;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
 const dayLabel = (iso) => `${dowName(iso)} ${Number(iso.slice(8))}`;
 
@@ -62,14 +74,21 @@ export function delayCard(d, day) {
     const refIso = local(refMs).localDate;
     const days = [-2, -1, 0, 1, 2].map((n) => addDays(refIso, n));
     if (cur && !days.includes(cur.localDate)) days.push(cur.localDate);
-    const time = h('input', { type: 'time', value: cur?.time ?? '', 'aria-label': label });
+    // campo di testo e non <input type="time">: quello segue l'impostazione del telefono e può mostrare AM/PM;
+    // qui l'ora è sempre a 24 ore (si scrive 1500, 15:00 o 15.00)
+    const time = h('input', { type: 'text', inputmode: 'numeric', maxlength: 5, placeholder: 'hh:mm', autocomplete: 'off', value: cur?.time ?? '', 'aria-label': label, class: 'delay-time' });
     const sel = h('select', { 'aria-label': `${label}: ${tr('giorno', 'day')}` }, days.sort().map((iso) => h('option', { value: iso, selected: iso === (cur?.localDate ?? refIso) }, dayLabel(iso))));
     time.addEventListener('change', () => {
-      const v = time.value.slice(0, 5);
+      const v = parseHhmm(time.value);
+      if (v === undefined) {
+        time.classList.add('bad');
+        return;
+      }
+      time.value = v ?? '';
       const iso = !v ? null : mode === 'orig' ? sel.value : guessDay(days, v, refMs, mode, localToMs);
       store({ ...entry, [name]: v ? localToMs(iso, v) : null });
     });
-    sel.addEventListener('change', () => time.value && store({ ...entry, [name]: localToMs(sel.value, time.value.slice(0, 5)) }));
+    sel.addEventListener('change', () => parseHhmm(time.value) && store({ ...entry, [name]: localToMs(sel.value, parseHhmm(time.value)) }));
     return h('div', { class: 'delay-field' }, h('span', {}, label), sel, time);
   };
 

@@ -523,3 +523,4 @@ a.btn { text-decoration: none; box-sizing: border-box; }
 .delay-err { color: var(--danger); font-weight: 600; margin: 10px 0 0; }
 .delay-form .btn { margin-top: 10px; }
 .delay-orig { margin: 10px 4px; border-top: 0; }
+.delay-field > input.delay-time { text-align: center; font-variant-numeric: tabular-nums; } .delay-field > input.delay-time.bad { border-color: var(--danger); color: var(--danger); }
