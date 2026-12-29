@@ -75,13 +75,11 @@ function wxChips(day) {
   const tl = buildDayTimeline(day);
   const out = [];
   const seen = new Set();
-  for (const e of tl.legs) {
-    const apt = e.leg.arr;
-    if (e.leg.kind !== 'flight' || !apt || apt === base || seen.has(apt)) continue;
-    seen.add(apt);
-    const chip = wxChip(apt, e.arrMs);
-    if (chip) out.push(h('span', {}, chip, ` ${apt}`));
-    if (out.length === 2) break;
+  // dove finisce il servizio: arrivo dell'ultimo volo (MXP per un andata e ritorno)
+  const end = tl.legs.filter((e) => e.leg.kind === 'flight' && e.leg.arr).at(-1);
+  if (end && !seen.has(end.leg.arr)) {
+    const chip = wxChip(end.leg.arr, end.arrMs);
+    if (chip) out.push(h('span', {}, chip, ` ${end.leg.arr}`));
   }
   if (!out.length && !tl.legs.length && day.hotel?.airport) {
     const chip = wxChip(day.hotel.airport, Date.parse(day.date + 'T12:00:00Z'));

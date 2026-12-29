@@ -184,14 +184,12 @@ export function dayBlock(day, today) {
     body.push(freeCard(day));
   }
 
-  // chip: FDP, extension, meteo a destinazione
+  // chip: FDP, extension, meteo dove finisce il servizio (arrivo dell'ultimo volo: MXP per un andata e ritorno)
   const chips = [ftlChip(day), isExt ? h('span', { class: 'ext-badge' }, 'EXTENSION') : null];
   if (state.settings.weatherOn) {
-    const last = tl.legs.filter((e) => e.leg.kind === 'flight' && e.leg.arr && e.leg.arr !== base).slice(0, 2);
-    for (const e of last) {
-      const c = wxChip(e.leg.arr, e.arrMs);
-      if (c) chips.push(h('span', {}, c, ` ${e.leg.arr}`));
-    }
+    const end = tl.legs.filter((e) => e.leg.kind === 'flight' && e.leg.arr).at(-1);
+    const c = end ? wxChip(end.leg.arr, end.arrMs) : null;
+    if (c) chips.push(h('span', {}, c, ` ${end.leg.arr}`));
   }
   if (chips.some(Boolean)) body.push(h('div', { class: 'db-chips' }, chips));
   body.push(hotelPill(day));
