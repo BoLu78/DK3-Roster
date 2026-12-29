@@ -109,9 +109,10 @@ export function contractualRest(daysInMonth, absenceDays = 0) {
 export function offBalance(months, start = null) {
   let running = start?.credit ?? 0;
   const rows = [];
+  const all = []; // tutti i mesi, anche quelli non contati, con il motivo
   for (const m of [...months].sort((a, b) => a.key.localeCompare(b.key))) {
-    if (start?.month && m.key < start.month) continue;
-    if (!m.complete) continue;
+    if (start?.month && m.key < start.month) { all.push({ key: m.key, status: 'beforeStart', free: m.free, due: m.due }); continue; }
+    if (!m.complete) { all.push({ key: m.key, status: 'incomplete', free: m.free, due: m.due, days: m.days }); continue; }
     const usePrinted = m.printed && m.printed.offDays != null && m.printed.offClaim != null;
     const free = usePrinted ? m.printed.offDays : m.free;
     const due = usePrinted ? m.printed.offClaim : m.due;
@@ -120,8 +121,9 @@ export function offBalance(months, start = null) {
     rows.push({ key: m.key, free, due, credit, running, source: usePrinted ? 'pdf' : 'calc',
       calcDiffers: usePrinted && (m.free !== m.printed.offDays || m.due !== m.printed.offClaim),
       returnBy: credit > 0 ? returnDeadline(m.key) : null });
+    all.push({ ...rows[rows.length - 1], status: 'ok' });
   }
-  return { rows, total: running, startCredit: start?.credit ?? 0 };
+  return { rows, all, total: running, startCredit: start?.credit ?? 0 };
 }
 
 // fine del quadrimestre successivo a quello del mese (gen-apr, mag-ago, set-dic)

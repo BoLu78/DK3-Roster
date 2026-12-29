@@ -156,12 +156,11 @@ function restBalanceCard(key) {
     const r = contractualRest(days, absenceCount(k, days));
     const vac = days.filter((d) => isVacationDay(d)).length;
     const sick = days.filter((d) => isSickDay(d) || isInjuryDay(d)).length + (Number((state.settings.sickDays ?? {})[k] ?? 0) || 0);
-    return { key: k, free: r.free, due: r.due, vac, sick, printed: printedOff(k), complete: days.length >= daysInMonth(k) };
+    return { key: k, free: r.free, due: r.due, vac, sick, printed: printedOff(k), days: days.length, complete: days.length >= daysInMonth(k) };
   });
   const start = state.settings.offStart?.month ? state.settings.offStart : null;
   const b = offBalance(months, start);
   const byKey = new Map(months.map((m) => [m.key, m]));
-  const incomplete = months.filter((m) => !m.complete && (!start || m.key >= start.month)).map((m) => monLabel(m.key));
   const tot = b.total;
   const head = h('div', { class: 'fdp-sum' },
     h('div', { class: `big-num ${balCls(tot)}` }, signed(tot)),
@@ -169,25 +168,54 @@ function restBalanceCard(key) {
       : tot < 0 ? tr(`a debito: ne hai avuti ${-tot} in più`, `in debit: you had ${-tot} extra`, `a débito: tiveste ${-tot} a mais`)
       : tr('in pari', 'even', 'equilibrado')),
     h('div', { class: 'bal-legend' }, h('span', { class: 'bal-pos' }, tr('● credito', '● credit', '● crédito')), h('span', { class: 'bal-neg' }, tr('● debito', '● debit', '● débito')), h('span', { class: 'bal-zero' }, tr('● pari', '● even', '● equilibrado'))));
-  const rows = b.rows.map((r) => h('tr', { class: r.key === key ? 'cur' : '' },
-    h('td', {}, monLabel(r.key), r.source === 'pdf' ? h('small', { class: 'muted' }, ' PDF') : null),
-    h('td', {}, String(byKey.get(r.key).vac), byKey.get(r.key).sick ? h('small', { class: 'muted' }, tr(`+${byKey.get(r.key).sick} mal.`, `+${byKey.get(r.key).sick} sick`, `+${byKey.get(r.key).sick} doença`)) : null),
-    h('td', {}, String(r.free)), h('td', {}, String(r.due)),
-    h('td', { class: balCls(r.credit) }, signed(r.credit)),
-    h('td', { class: balCls(r.running) }, h('b', {}, signed(r.running)))));
-  const table = b.rows.length ? h('table', { class: 'plan-table rest-table' },
+  // finestra: ultimi 12 mesi fino al mese più recente importato (o tutti, a richiesta)
+  const addMonth = (k, n) => { const d = new Date(Date.UTC(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+  const keys = months.map((m) => m.key);
+  const last = keys.length ? (keys[keys.length - 1] > key ? keys[keys.length - 1] : key) : key;
+  const showAll = !!state.settings.restBalanceAll;
+  const from = showAll ? keys[0] : (() => { const f = addMonth(last, -11); return keys.find((k) => k >= f) ?? last; })();
+  const hidden = keys.filter((k) => k < from).length;
+  const byAll = new Map(b.all.map((r) => [r.key, r]));
+  const vacCell = (m) => h('td', {}, String(m.vac), m.sick ? h('small', { class: 'muted' }, tr(`+${m.sick} mal.`, `+${m.sick} sick`, `+${m.sick} doença`)) : null);
+  const rows = [];
+  const startRow = () => start ? h('tr', {}, h('td', { colspan: 5 }, tr(`Saldo iniziale (prima di ${monLabel(start.month)})`, `Starting balance (before ${monLabel(start.month)})`, `Saldo inicial (antes de ${monLabel(start.month)})`)), h('td', { class: balCls(b.startCredit) }, h('b', {}, signed(b.startCredit)))) : null;
+  if (start && start.month < from) rows.push(startRow());
+  for (let k = from; k && k <= last; k = addMonth(k, 1)) {
+    const m = byKey.get(k), r = byAll.get(k);
+    if (start && k === start.month) rows.push(startRow());
+    const cls = k === key ? 'cur' : '';
+    if (!m) { rows.push(h('tr', { class: `${cls} off-row` }, h('td', {}, monLabel(k)), h('td', { colspan: 5, class: 'reason' }, tr('non importato', 'not imported', 'não importado')))); continue; }
+    if (r.status !== 'ok') {
+      const why = r.status === 'beforeStart'
+        ? tr('prima del saldo iniziale', 'before the starting balance', 'antes do saldo inicial')
+        : tr(`incompleto: ${m.days} giorni su ${daysInMonth(k)}`, `incomplete: ${m.days} of ${daysInMonth(k)} days`, `incompleto: ${m.days} de ${daysInMonth(k)} dias`);
+      rows.push(h('tr', { class: `${cls} off-row` }, h('td', {}, monLabel(k)), vacCell(m), h('td', {}, String(m.free)), h('td', { colspan: 3, class: 'reason' }, why)));
+      continue;
+    }
+    rows.push(h('tr', { class: cls },
+      h('td', {}, monLabel(k), r.source === 'pdf' ? h('small', { class: 'muted' }, ' PDF') : null),
+      vacCell(m),
+      h('td', {}, String(r.free)), h('td', {}, String(r.due)),
+      h('td', { class: balCls(r.credit) }, signed(r.credit)),
+      h('td', { class: balCls(r.running) }, h('b', {}, signed(r.running)))));
+  }
+  const toggle = keys.length && (hidden || showAll) && keys.filter((k) => k < addMonth(last, -11)).length
+    ? h('button', { class: 'btn secondary', style: 'margin-top:8px;width:100%', onclick: () => { state.settings.restBalanceAll = !showAll; saveSettings(); actions.refresh(); } },
+      showAll ? tr('Mostra solo gli ultimi 12 mesi', 'Show only the last 12 months', 'Mostrar só os últimos 12 meses') : tr(`Mostra tutti i mesi (${hidden} più vecchi)`, `Show all months (${hidden} older)`, `Mostrar todos os meses (${hidden} mais antigos)`))
+    : null;
+  const table = rows.length ? h('table', { class: 'plan-table rest-table' },
     h('thead', {}, h('tr', {}, h('th', {}, tr('Mese', 'Month', 'Mês')), h('th', {}, tr('Ferie', 'Leave', 'Férias')), h('th', {}, tr('Goduti', 'Taken', 'Gozadas')), h('th', {}, tr('Spettanti', 'Due', 'Devidas')), h('th', {}, tr('Credito', 'Owed', 'Crédito')), h('th', {}, tr('Totale', 'Total', 'Total')))),
-    h('tbody', {}, start ? h('tr', {}, h('td', { colspan: 5 }, tr(`Saldo iniziale (prima di ${monLabel(start.month)})`, `Starting balance (before ${monLabel(start.month)})`, `Saldo inicial (antes de ${monLabel(start.month)})`)), h('td', { class: balCls(b.startCredit) }, h('b', {}, signed(b.startCredit)))) : null, rows))
-    : h('p', { class: 'muted' }, tr('Nessun mese completo importato.', 'No complete month imported.', 'Nenhum mês completo importado.'));
+    h('tbody', {}, rows))
+    : h('p', { class: 'muted' }, tr('Nessun mese importato.', 'No month imported.', 'Nenhum mês importado.'));
   const owed = b.rows.filter((r) => r.credit > 0).map((r) => h('li', {}, tr(`${monLabel(r.key)}: ${r.credit} da restituire entro fine ${monLabel(r.returnBy)}`, `${monLabel(r.key)}: ${r.credit} to be returned by end of ${monLabel(r.returnBy)}`, `${monLabel(r.key)}: ${r.credit} a devolver até ao fim de ${monLabel(r.returnBy)}`)));
   return h('div', { class: 'card' }, h('h2', {}, tr('Saldo riposi (contratto)', 'Days-off balance (contract)', 'Saldo de folgas (contrato)')),
     head, table,
     owed.length ? h('ul', { class: 'fdp-note', style: 'margin:6px 0 0 18px;padding:0' }, owed) : null,
-    incomplete.length ? h('small', { class: 'muted', style: 'display:block;margin-top:6px' }, tr(`Esclusi perché non completi: ${incomplete.join(', ')}.`, `Left out because incomplete: ${incomplete.join(', ')}.`, `Excluídos por estarem incompletos: ${incomplete.join(', ')}.`)) : null,
+    toggle,
     h('small', { class: 'fdp-note' }, tr(
-      'Ferie: giorni di ferie del mese (“mal.” = malattia o infortunio). Spettanti: 10 al mese meno 1 ogni 3 giorni di ferie, malattia o infortunio (CQPN art. 7). “PDF” = numeri Off days / Off claim stampati da NetLine, altrimenti calcolo dell’app. I riposi non goduti vanno restituiti entro il quadrimestre successivo o pagati (1/26 × 1,5). Il contratto non dice in modo esplicito se un mese programmato con 7–9 riposi crea credito: verifica con l’ufficio turni. Il saldo iniziale si imposta in Altro.',
-      'Leave: days of leave in the month (“sick” = sickness or injury). Due: 10 per month minus 1 every 3 days of leave, sickness or injury (CQPN art. 7). “PDF” = Off days / Off claim printed by NetLine, otherwise the app’s calculation. Days off not taken must be returned within the following four-month period or paid (1/26 × 1.5). The contract does not say explicitly whether a month planned with 7–9 days off creates a credit: check with crew planning. The starting balance is set in More.',
-      'Férias: dias de férias do mês (“doença” = doença ou acidente). Devidas: 10 por mês menos 1 por cada 3 dias de férias, doença ou acidente (CQPN art. 7). “PDF” = Off days / Off claim impressos pelo NetLine, caso contrário o cálculo da app. As folgas não gozadas devem ser devolvidas no quadrimestre seguinte ou pagas (1/26 × 1,5). O contrato não diz explicitamente se um mês programado com 7–9 folgas cria crédito: confirma com o planeamento. O saldo inicial define-se em Mais.')));
+      'Ferie: giorni di ferie del mese (“mal.” = malattia o infortunio). Spettanti: 10 al mese meno 1 ogni 3 giorni di ferie, malattia o infortunio (CQPN art. 7). “PDF” = numeri Off days / Off claim stampati da NetLine, altrimenti calcolo dell’app. I mesi in grigio non entrano nel totale. I riposi non goduti vanno restituiti entro il quadrimestre successivo o pagati (1/26 × 1,5). Il contratto non dice in modo esplicito se un mese programmato con 7–9 riposi crea credito: verifica con l’ufficio turni. Il saldo iniziale si imposta in Altro.',
+      'Leave: days of leave in the month (“sick” = sickness or injury). Due: 10 per month minus 1 every 3 days of leave, sickness or injury (CQPN art. 7). “PDF” = Off days / Off claim printed by NetLine, otherwise the app’s calculation. Grey months are not counted in the total. Days off not taken must be returned within the following four-month period or paid (1/26 × 1.5). The contract does not say explicitly whether a month planned with 7–9 days off creates a credit: check with crew planning. The starting balance is set in More.',
+      'Férias: dias de férias do mês (“doença” = doença ou acidente). Devidas: 10 por mês menos 1 por cada 3 dias de férias, doença ou acidente (CQPN art. 7). “PDF” = Off days / Off claim impressos pelo NetLine, caso contrário o cálculo da app. Os meses a cinzento não entram no total. As folgas não gozadas devem ser devolvidas no quadrimestre seguinte ou pagas (1/26 × 1,5). O contrato não diz explicitamente se um mês programado com 7–9 folgas cria crédito: confirma com o planeamento. O saldo inicial define-se em Mais.')));
 }
 
 export function renderStats(view) {

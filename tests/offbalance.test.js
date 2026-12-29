@@ -30,7 +30,9 @@ test('saldo riposi: numeri del PDF se ci sono, progressivo e saldo iniziale', ()
   let b = offBalance(months);
   assert.deepEqual(b.rows.map((r) => [r.key, r.credit, r.running, r.source]), [['2026-11', -1, -1, 'pdf'], ['2026-12', 3, 2, 'calc']]);
   assert.equal(b.rows[1].returnBy, '2027-04');
+  assert.deepEqual(b.all.map((r) => [r.key, r.status]), [['2026-11', 'ok'], ['2026-12', 'ok'], ['2027-01', 'incomplete']]);
   b = offBalance(months, { month: '2026-12', credit: 1 });
   assert.equal(b.rows.length, 1);
   assert.equal(b.total, 4);
+  assert.equal(b.all[0].status, 'beforeStart');
 });

@@ -543,3 +543,5 @@ a.btn { text-decoration: none; box-sizing: border-box; }
 .rest-table th, .rest-table td { padding: 8px 3px; font-size: 15px; }
 .rest-table thead th { font-size: 12px; }
 .rest-table td small { display: block; font-size: 11px; }
+.rest-table tr.off-row td { color: var(--muted); }
+.rest-table td.reason { text-align: left; font-size: 12px; font-style: italic; }
