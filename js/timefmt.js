@@ -25,5 +25,5 @@ export function locText(t) {
 // elemento con UTC in evidenza e locale in grigio
 export function timeEl(t, cls = '') {
   if (!t) return h('span', {}, '—');
-  return h('span', { class: cls }, h('b', {}, t.utc + 'Z'), t.utcDelta ? h('span', { class: 'sup' }, sign(t.utcDelta)) : null, t.loc ? h('span', { class: 'loc' }, ` ${t.loc}`) : h('span', { class: 'loc' }, tr(' (fuso n.d.)', ' (time zone n/a)')), t.loc && t.locDelta ? h('span', { class: 'sup' }, sign(t.locDelta)) : null);
+  return h('span', { class: cls }, h('b', {}, t.utc + 'Z'), t.utcDelta ? h('span', { class: 'sup' }, sign(t.utcDelta)) : null, t.loc ? h('span', { class: 'loc' }, ` ${t.loc}`) : h('span', { class: 'loc' }, tr(' (fuso n.d.)', ' (time zone n/a)', ' (fuso horário n/d)')), t.loc && t.locDelta ? h('span', { class: 'sup' }, sign(t.locDelta)) : null);
 }

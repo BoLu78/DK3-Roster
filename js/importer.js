@@ -15,7 +15,7 @@ function loadPdfjs() {
 
 export class ImportError extends Error {}
 
-const describe = (e) => `${e?.name ?? tr('Errore', 'Error')}: ${String(e?.message ?? e).slice(0, 160)}`;
+const describe = (e) => `${e?.name ?? tr('Errore', 'Error', 'Erro')}: ${String(e?.message ?? e).slice(0, 160)}`;
 
 // Legge il PDF e prepara il record da salvare. Non scrive nulla.
 export async function readRoster(arrayBuffer, existingImports, fileName = '') {
@@ -24,7 +24,7 @@ export async function readRoster(arrayBuffer, existingImports, fileName = '') {
     pdfjs = await loadPdfjs();
   } catch (e) {
     pdfjsPromise = undefined;
-    throw new ImportError(tr(`Non riesco ad avviare il lettore PDF (${describe(e)}).`, `Cannot start the PDF reader (${describe(e)}).`));
+    throw new ImportError(tr(`Non riesco ad avviare il lettore PDF (${describe(e)}).`, `Cannot start the PDF reader (${describe(e)}).`, `Não é possível iniciar o leitor de PDF (${describe(e)}).`));
   }
   let roster;
   try {
@@ -32,10 +32,10 @@ export async function readRoster(arrayBuffer, existingImports, fileName = '') {
   } catch (e) {
     console.error(e);
     const bad = /Invalid PDF|InvalidPDF|header/i.test(`${e?.name} ${e?.message}`);
-    throw new ImportError(bad ? tr('Questo file non sembra un PDF valido.', 'This file does not look like a valid PDF.') : tr(`Non riesco a leggere il PDF (${describe(e)}).`, `Cannot read the PDF (${describe(e)}).`));
+    throw new ImportError(bad ? tr('Questo file non sembra un PDF valido.', 'This file does not look like a valid PDF.', 'Este ficheiro não parece ser um PDF válido.') : tr(`Non riesco a leggere il PDF (${describe(e)}).`, `Cannot read the PDF (${describe(e)}).`, `Não é possível ler o PDF (${describe(e)}).`));
   }
   if (!roster.meta.periodStart || !roster.meta.periodEnd || !roster.days.length || !roster.days.some((d) => d.kind !== 'blank')) {
-    throw new ImportError(tr('PDF non riconosciuto: non trovo il periodo e i turni di un "Individual duty plan" NetLine/Crew. Il formato potrebbe essere cambiato.', 'PDF not recognised: no period or duties of a NetLine/Crew "Individual duty plan" found. The format may have changed.'));
+    throw new ImportError(tr('PDF non riconosciuto: non trovo il periodo e i turni di un "Individual duty plan" NetLine/Crew. Il formato potrebbe essere cambiato.', 'PDF not recognised: no period or duties of a NetLine/Crew "Individual duty plan" found. The format may have changed.', 'PDF não reconhecido: não foi encontrado o período nem os serviços de um "Individual duty plan" do NetLine/Crew. O formato pode ter mudado.'));
   }
   const dup = existingImports.find((i) => i.roster.meta.printedAt && i.roster.meta.printedAt === roster.meta.printedAt && i.roster.meta.periodStart === roster.meta.periodStart && i.roster.meta.periodEnd === roster.meta.periodEnd);
   if (dup) {

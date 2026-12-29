@@ -73,13 +73,15 @@ Il repository è pubblico. Non devono mai finire in git:
 - Se `samples/` è vuota i test del parser vengono saltati, non falliscono.
 - Dopo ogni modifica al parser, rilancia i test prima di proporre un commit.
 
-## Lingue (italiano e inglese)
+## Lingue (italiano, inglese, portoghese)
 
-- L'app è in italiano, con la spunta "App in inglese / English" in Altro (impostazione `lang`).
-- **Ogni testo mostrato all'utente va scritto nelle due lingue** con `tr('testo italiano', 'English text')`
+- L'app è in italiano; in Altro → Lingua si sceglie Italiano / English / Português (impostazione `lang`: it, en, pt).
+  Portoghese europeo (pt-PT), aggiunto il 29 dic 2026 su richiesta dell'utente.
+- **Ogni testo mostrato all'utente va scritto nelle tre lingue** con `tr('testo italiano', 'English text', 'texto em português')`
   da `src/i18n.js` (anche nei file di `src/`: note FTL, export .ics, avvisi). Nomi di giorni/mesi:
-  `dowShort`, `monthName`... sempre da `src/i18n.js`. Termini operativi già inglesi (C/I, FDP, Extension) restano.
-- Le righe "cosa è cambiato" (`src/diff.js`) si salvano in italiano e si traducono quando si mostrano (`changeLine`).
+  `dowShort`, `monthName`... sempre da `src/i18n.js`. Termini operativi/tecnici già inglesi (C/I, C/O, FDP, FT, DT, DH, Extension, Cpt Discretion, stand-by, check-in, OFF) restano in inglese anche in portoghese.
+- Se manca il portoghese, `tr` mostra l'inglese.
+- Le righe "cosa è cambiato" (`src/diff.js`) si salvano in italiano e si traducono quando si mostrano (`changeLine`, tabelle EN_LINE e PT_LINE).
 
 ## Struttura
 

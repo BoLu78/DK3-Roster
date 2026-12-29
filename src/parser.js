@@ -566,7 +566,7 @@ export function parseRoster(pages) {
     const date = dateOfLabel(block.label);
     const day = byDate.get(date) ?? spillDay(block.label);
     if (!day) {
-      warnings.push(tr(`Giorno ${block.label} non riconosciuto`, `Day ${block.label} not recognised`));
+      warnings.push(tr(`Giorno ${block.label} non riconosciuto`, `Day ${block.label} not recognised`, `Dia ${block.label} não reconhecido`));
       continue;
     }
     for (const c of block.cellsList) applyRow(day, c);
@@ -599,7 +599,7 @@ export function parseRoster(pages) {
     const day = byDate.get(date);
     const leg = day?.legs.find((l) => l.kind === 'flight' && l.number === cl.number && cleanTime(l.depTime) === cl.depTime);
     if (leg) leg.crew = { cockpit: cl.cockpit, cabin: cl.cabin };
-    else warnings.push(tr(`Equipaggio senza tratta: ${cl.label} ${cl.number}`, `Crew without a leg: ${cl.label} ${cl.number}`));
+    else warnings.push(tr(`Equipaggio senza tratta: ${cl.label} ${cl.number}`, `Crew without a leg: ${cl.label} ${cl.number}`, `Tripulação sem trecho: ${cl.label} ${cl.number}`));
   }
   for (const cg of crewGround) {
     const date = dateOfLabel(cg.label);
@@ -628,10 +628,10 @@ export function parseRoster(pages) {
   const unknownTz = new Set();
   for (const day of [...days, ...spill]) normalizeTimes(day, meta, airports, unknownTz);
   const unknownCodes = [...new Set(days.flatMap((d) => d.unknownCodes ?? []))];
-  if (unknownCodes.length) warnings.push(tr(`Codici non riconosciuti nel PDF: ${unknownCodes.join(', ')}. Controlla quei giorni: potrebbero essere servizi o assenze letti male.`, `Unrecognised codes in the PDF: ${unknownCodes.join(', ')}. Check those days: duties or absences may have been misread.`));
+  if (unknownCodes.length) warnings.push(tr(`Codici non riconosciuti nel PDF: ${unknownCodes.join(', ')}. Controlla quei giorni: potrebbero essere servizi o assenze letti male.`, `Unrecognised codes in the PDF: ${unknownCodes.join(', ')}. Check those days: duties or absences may have been misread.`, `Códigos não reconhecidos no PDF: ${unknownCodes.join(', ')}. Verifica esses dias: serviços ou ausências podem ter sido mal lidos.`));
   const blankDays = days.filter((d) => d.kind === 'blank' || d.kind === 'other').length;
-  if (blankDays) warnings.push(tr(`${blankDays} giorn${blankDays === 1 ? 'o' : 'i'} senza tipo riconosciuto: controlla il PDF originale.`, `${blankDays} day${blankDays === 1 ? '' : 's'} with no recognised type: check the original PDF.`));
-  if (unknownTz.size) warnings.push(tr(`Fuso orario sconosciuto per ${[...unknownTz].join(', ')}: orari lasciati come scritti nel PDF`, `Unknown time zone for ${[...unknownTz].join(', ')}: times left as printed in the PDF`));
+  if (blankDays) warnings.push(tr(`${blankDays} giorn${blankDays === 1 ? 'o' : 'i'} senza tipo riconosciuto: controlla il PDF originale.`, `${blankDays} day${blankDays === 1 ? '' : 's'} with no recognised type: check the original PDF.`, `${blankDays} dia${blankDays === 1 ? '' : 's'} sem tipo reconhecido: verifica o PDF original.`));
+  if (unknownTz.size) warnings.push(tr(`Fuso orario sconosciuto per ${[...unknownTz].join(', ')}: orari lasciati come scritti nel PDF`, `Unknown time zone for ${[...unknownTz].join(', ')}: times left as printed in the PDF`, `Fuso horário desconhecido para ${[...unknownTz].join(', ')}: horas deixadas como impressas no PDF`));
 
   return { meta, days, spill, totals, hotels, airports, recurrent, warnings };
 }

@@ -29,7 +29,7 @@ export function buildFamilyIcs(days, airports, options = {}, nowMs = Date.now())
   const trips = buildTrips([...days].sort((a, b) => a.date.localeCompare(b.date)), base, airports);
   const inRange = (date) => (!from || date >= from) && (!to || date <= to);
   const seq = Math.floor(nowMs / 1000); // sempre crescente: l'evento nuovo vince su quello già nel calendario
-  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DK3 Roster//Famiglia//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${tr('Turni', 'Roster')}`];
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DK3 Roster//Famiglia//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${tr('Turni', 'Roster', 'Escala')}`];
   let count = 0;
 
   const head = (uid, summary) => out.push('BEGIN:VEVENT', `UID:${uid}@dk3-roster-famiglia`, `DTSTAMP:${icsDate(nowMs)}`, `LAST-MODIFIED:${icsDate(nowMs)}`, `SEQUENCE:${seq}`, `SUMMARY:${esc(summary)}`);
@@ -58,7 +58,7 @@ export function buildFamilyIcs(days, airports, options = {}, nowMs = Date.now())
     const last = [...legs].reverse().find((l) => l.arrMs != null);
     if (!first || !last) continue;
     const route = routeOfLegs(legs.map((l) => l.leg)).split('-').join(' → ');
-    const title = trip.kind === 'sim' ? `${tr('Simulatore', 'Simulator')}${first.leg.dep ? ` (${first.leg.dep})` : ''}` : trip.kind === 'ground' ? `${tr('Attività a terra', 'Ground duty')}${first.leg.code ? ` ${first.leg.code}` : ''}` : trip.kind === 'flight' ? `✈ ${route}` : `➜ ${tr('Trasferimento', 'Positioning')} ${route}`;
+    const title = trip.kind === 'sim' ? `${tr('Simulatore', 'Simulator', 'Simulador')}${first.leg.dep ? ` (${first.leg.dep})` : ''}` : trip.kind === 'ground' ? `${tr('Attività a terra', 'Ground duty', 'Serviço em terra')}${first.leg.code ? ` ${first.leg.code}` : ''}` : trip.kind === 'flight' ? `✈ ${route}` : `➜ ${tr('Trasferimento', 'Positioning', 'Posicionamento')} ${route}`;
     const hm = (ms, apt) => localTime(ms, apt, airports, null)?.time ?? fmtUtc(ms) + 'Z';
     const lines = [];
     let lastDate = null;
@@ -71,7 +71,7 @@ export function buildFamilyIcs(days, airports, options = {}, nowMs = Date.now())
       const name = l.leg.kind === 'flight' && flightNumbers ? `${l.leg.airline ?? ''}${l.leg.number} ` : '';
       lines.push(`${name}${l.leg.dep} ${hm(l.depMs, l.leg.dep)} → ${l.leg.arr} ${hm(l.arrMs, l.leg.arr)}`);
     }
-    lines.push(tr('(orari locali di ogni aeroporto)', '(local time at each airport)'));
+    lines.push(tr('(orari locali di ogni aeroporto)', '(local time at each airport)', '(hora local de cada aeroporto)'));
     head(`fam-trip-${trip.startDate}-${n}`, title);
     out.push(`DTSTART:${icsDate(first.depMs)}`, `DTEND:${icsDate(Math.max(last.arrMs, first.depMs + 60000))}`);
     out.push(`LOCATION:${esc(`${first.leg.dep} → ${last.leg.arr}`)}`, `DESCRIPTION:${esc(withVersion(lines.join('\n')))}`, 'END:VEVENT');
@@ -84,29 +84,29 @@ export function buildFamilyIcs(days, airports, options = {}, nowMs = Date.now())
     if (day.hotel?.airport && covered.has(day.date)) {
       const city = cityOf(day.hotel.airport, airports);
       const hotel = [day.hotel.name, day.hotel.phone].filter(Boolean).join(' · ');
-      allDay(`fam-night-${day.date}`, day.date, `🛏 ${tr('Notte a', 'Night in')} ${city}`, hotel ? `Hotel: ${hotel}` : '');
+      allDay(`fam-night-${day.date}`, day.date, `🛏 ${tr('Notte a', 'Night in', 'Noite em')} ${city}`, hotel ? `Hotel: ${hotel}` : '');
     }
     if (covered.has(day.date)) continue;
     // "A casa" solo per riposo e ferie: stand-by e reserve sono lavoro (reperibile), non tempo libero
-    let title = tr('🏠 A casa', '🏠 Home');
+    let title = tr('🏠 A casa', '🏠 Home', '🏠 Casa');
     let description = '';
     if (day.kind === 'medical') {
       const tl = buildDayTimeline(day);
       const hm = (ms) => localTime(ms, day.airport ?? base, airports, null)?.time ?? '?';
       const window = tl.window ? `${hm(tl.window.startMs)}–${hm(tl.window.endMs)}` : '';
-      title = `🩺 ${tr('Visita medica', 'Medical check')}${window ? ` ${window}` : ''}`;
+      title = `🩺 ${tr('Visita medica', 'Medical check', 'Exame médico')}${window ? ` ${window}` : ''}`;
       description = day.airport ?? '';
-    } else if (day.kind === 'vacation') title = tr('🏠 A casa · ferie', '🏠 Home · leave');
+    } else if (day.kind === 'vacation') title = tr('🏠 A casa · ferie', '🏠 Home · leave', '🏠 Casa · sair');
     else if (day.kind === 'standby') {
       const tl = buildDayTimeline(day);
       const hm = (ms) => localTime(ms, day.airport ?? base, airports, null)?.time ?? '?';
       const window = tl.window ? `${hm(tl.window.startMs)}–${hm(tl.window.endMs)}` : '';
       title = day.code === 'RESERVE' ? '⏳ Reserve' : `⏳ Stand-by${window ? ` ${window}` : ''}`;
-      description = `${tr('Reperibile: può essere chiamato a lavorare', 'On call: may be called to work')}${window ? ` (${window})` : ''}`;
+      description = `${tr('Reperibile: può essere chiamato a lavorare', 'On call: may be called to work', 'De prevenção: pode ser chamado para trabalhar')}${window ? ` (${window})` : ''}`;
     }
     allDay(`fam-day-${day.date}`, day.date, title, description);
   }
 
-  const { emitted, cancelled } = finishCalendar(out, { previous, from, to, nowMs, seq, cancelledTitle: tr('Annullato', 'Cancelled') });
+  const { emitted, cancelled } = finishCalendar(out, { previous, from, to, nowMs, seq, cancelledTitle: tr('Annullato', 'Cancelled', 'Cancelado') });
   return { text: out.map(fold).join('\r\n') + '\r\n', count, emitted, cancelled };
 }

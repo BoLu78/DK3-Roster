@@ -42,7 +42,7 @@ export async function refreshWeather({ force = false } = {}) {
     const r = await updateForecasts({ cache: w.cache, need, fetchFn: getJson, force });
     w.cache = prune(r.cache, Date.now());
     if (r.updated) w.at = Date.now();
-    w.error = r.failed && !r.updated ? tr('Non riesco a scaricare il meteo (rete o servizio non disponibili).', 'Cannot download the weather (network or service unavailable).') : null;
+    w.error = r.failed && !r.updated ? tr('Non riesco a scaricare il meteo (rete o servizio non disponibili).', 'Cannot download the weather (network or service unavailable).', 'Não é possível descarregar a meteorologia (rede ou serviço indisponível).') : null;
     save();
     return r.updated > 0;
   } finally {
@@ -60,7 +60,7 @@ export function wxChip(apt, ms, { detail = false } = {}) {
   if (!state.settings.weatherOn) return null;
   const w = weatherAt(state.weather?.cache, apt, ms);
   if (!w) return null;
-  return h('span', { class: `wx${w.before ? ' changed' : ''}`, title: `${w.label}${w.windy ? tr(`, raffiche ${w.gust} kt`, `, gusts ${w.gust} kt`) : ''}` },
+  return h('span', { class: `wx${w.before ? ' changed' : ''}`, title: `${w.label}${w.windy ? tr(`, raffiche ${w.gust} kt`, `, gusts ${w.gust} kt`, `, rajadas ${w.gust} kt`) : ''}` },
     w.icon, w.windy ? '💨' : null, `${w.temp}°`,
-    detail && w.before ? h('small', {}, tr(` (prima: ${w.before.icon})`, ` (before: ${w.before.icon})`)) : null);
+    detail && w.before ? h('small', {}, tr(` (prima: ${w.before.icon})`, ` (before: ${w.before.icon})`, ` (antes: ${w.before.icon})`)) : null);
 }

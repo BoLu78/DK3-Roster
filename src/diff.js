@@ -1,6 +1,6 @@
 // Confronto tra due versioni dello stesso turno (re-import).
 // Le frasi si salvano in italiano insieme all'import; changeLine() le mostra nella lingua scelta.
-import { isEn } from './i18n.js';
+import { getLang } from './i18n.js';
 
 const EN_LINE = [
   [/^Tipo: /, 'Type: '], [/^Orario: /, 'Times: '], [/^Tratta aggiunta: /, 'Leg added: '], [/^Tratta tolta: /, 'Leg removed: '],
@@ -8,7 +8,16 @@ const EN_LINE = [
   [/\bAttività a terra\b/g, 'Ground duty'], [/\bTrasferimento\b/g, 'Positioning'], [/\bSimulatore\b/g, 'Simulator'], [/\bNessun servizio\b/g, 'No duty'],
   [/\bGiorno X\b/g, 'Day X'], [/\bVisita medica\b/g, 'Medical check'], [/\bFerie\b/g, 'Leave'], [/\bVolo\b/g, 'Flight'], [/\bAltro\b/g, 'Other'],
 ];
-export const changeLine = (line) => (isEn() ? EN_LINE.reduce((s, [re, en]) => s.replace(re, en), line) : line);
+const PT_LINE = [
+  [/^Tipo: /, 'Tipo: '], [/^Orario: /, 'Horário: '], [/^Tratta aggiunta: /, 'Trecho adicionado: '], [/^Tratta tolta: /, 'Trecho removido: '],
+  [/ partenza: /, ' partida: '], [/ arrivo: /, ' chegada: '], [/: equipaggio cambiato$/, ': tripulação alterada'],
+  [/\bAttività a terra\b/g, 'Serviço em terra'], [/\bTrasferimento\b/g, 'Posicionamento'], [/\bSimulatore\b/g, 'Simulador'], [/\bNessun servizio\b/g, 'Sem serviço'],
+  [/\bGiorno X\b/g, 'Dia X'], [/\bVisita medica\b/g, 'Exame médico'], [/\bFerie\b/g, 'Férias'], [/\bVolo\b/g, 'Voo'], [/\bAltro\b/g, 'Outro'],
+];
+export const changeLine = (line) => {
+  const table = { en: EN_LINE, pt: PT_LINE }[getLang()];
+  return table ? table.reduce((s, [re, to]) => s.replace(re, to), line) : line;
+};
 
 const hasDuty = (d) => d && d.kind !== 'off' && d.kind !== 'blank';
 

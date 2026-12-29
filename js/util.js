@@ -72,19 +72,19 @@ export function titleCase(s) {
 }
 
 // tipi di giornata: l'etichetta si legge al momento, nella lingua scelta
-const kind = (cls, it, en) => ({ cls, get label() { return tr(it, en); } });
+const kind = (cls, it, en, pt) => ({ cls, get label() { return tr(it, en, pt); } });
 export const KINDS = {
-  flight: kind('k-flight', 'Volo', 'Flight'),
-  transport: kind('k-transport', 'Trasferimento', 'Positioning'),
-  standby: kind('k-standby', 'Stand-by', 'Standby'),
-  sim: kind('k-sim', 'Simulatore', 'Simulator'),
-  ground: kind('k-sim', 'Attività a terra', 'Ground duty'),
-  medical: kind('k-medical', 'Visita medica', 'Medical check'),
+  flight: kind('k-flight', 'Volo', 'Flight', 'Voo'),
+  transport: kind('k-transport', 'Trasferimento', 'Positioning', 'Posicionamento'),
+  standby: kind('k-standby', 'Stand-by', 'Standby', 'Stand-by'),
+  sim: kind('k-sim', 'Simulatore', 'Simulator', 'Simulador'),
+  ground: kind('k-sim', 'Attività a terra', 'Ground duty', 'Serviço em terra'),
+  medical: kind('k-medical', 'Visita medica', 'Medical check', 'Exame médico'),
   off: kind('k-off', 'OFF', 'OFF'),
-  vacation: kind('k-vac', 'Ferie', 'Leave'),
-  rest: kind('k-off', 'Giorno X (nessun servizio)', 'Day X (no duty)'),
-  blank: kind('k-blank', 'Nessun servizio', 'No duty'),
-  other: kind('k-blank', 'Altro', 'Other'),
+  vacation: kind('k-vac', 'Ferie', 'Leave', 'Férias'),
+  rest: kind('k-off', 'Giorno X (nessun servizio)', 'Day X (no duty)', 'Dia X (sem serviço)'),
+  blank: kind('k-blank', 'Nessun servizio', 'No duty', 'Sem serviço'),
+  other: kind('k-blank', 'Altro', 'Other', 'Outro'),
 };
 
 export function kindOf(day) {

@@ -14,11 +14,11 @@ export function eventName(label, fallback) {
 // airports (facoltativo): se partenza o arrivo è una stazione ("Milano Centrale rail station") è un treno.
 export function transportLabel(leg, airports = null) {
   const code = leg?.code ?? '';
-  if (/^MEZZO PRO/i.test(code)) return { icon: '🚗', name: tr('Mezzo proprio', 'Own car'), own: true };
-  if (/^DH/.test(code)) return { icon: '✈', name: tr('Trasferimento', 'Positioning'), detail: code };
+  if (/^MEZZO PRO/i.test(code)) return { icon: '🚗', name: tr('Mezzo proprio', 'Own car', 'Carro próprio'), own: true };
+  if (/^DH/.test(code)) return { icon: '✈', name: tr('Trasferimento', 'Positioning', 'Posicionamento'), detail: code };
   const station = (a) => /\b(rail|railway|station|stazione)\b/i.test(airports?.[a]?.name ?? '');
-  if (airports && station(leg?.dep)) return { icon: '🚆', name: tr('Treno', 'Train'), train: true };
-  return { icon: '🚌', name: tr('Trasferimento', 'Positioning') };
+  if (airports && station(leg?.dep)) return { icon: '🚆', name: tr('Treno', 'Train', 'Comboio'), train: true };
+  return { icon: '🚌', name: tr('Trasferimento', 'Positioning', 'Posicionamento') };
 }
 
 // Nome aeroporto da mostrare nelle card: via il suffisso "APT" del PDF

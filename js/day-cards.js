@@ -32,7 +32,7 @@ function legCard(e, date, day) {
   const crew = l.crew ? l.crew.cockpit.length + l.crew.cabin.length : 0;
   const head = flight
     ? h('div', { class: 'dc-head' }, h('b', {}, `${l.airline ?? ''}${l.number ?? ''}`), h('span', { class: 'muted' }, l.ac ?? ''))
-    : h('div', { class: 'dc-head' }, h('b', {}, l.kind === 'transport' ? `${transportLabel(l, state.data.airports).icon} ${transportLabel(l, state.data.airports).name}` : `🎓 ${l.code ?? tr('Attività', 'Activity')}`), h('span', { class: 'muted' }, l.kind === 'transport' ? transportLabel(l).detail ?? '' : ''));
+    : h('div', { class: 'dc-head' }, h('b', {}, l.kind === 'transport' ? `${transportLabel(l, state.data.airports).icon} ${transportLabel(l, state.data.airports).name}` : `🎓 ${l.code ?? tr('Attività', 'Activity', 'Atividade')}`), h('span', { class: 'muted' }, l.kind === 'transport' ? transportLabel(l).detail ?? '' : ''));
   const note = airlineNote(l);
   return h('div', { class: `dc-card ${l.kind}` },
     head,
@@ -44,7 +44,7 @@ function legCard(e, date, day) {
     h('div', { class: 'dc-cities' }, h('small', {}, cityOf(l.dep)), h('small', { class: 'right' }, cityOf(l.arr))),
     h('div', { class: 'dc-times' },
       timeCell(e.depMs, l.dep, date),
-      crew ? h('button', { class: 'dc-crew muted', title: tr('Equipaggio', 'Crew'), onclick: (ev) => { ev.stopPropagation(); showCrew(day); } }, '👥 ', crew) : h('span', {}),
+      crew ? h('button', { class: 'dc-crew muted', title: tr('Equipaggio', 'Crew', 'Tripulação'), onclick: (ev) => { ev.stopPropagation(); showCrew(day); } }, '👥 ', crew) : h('span', {}),
       e.arrMs != null ? timeCell(e.arrMs, l.arr ?? l.dep, date, 'right') : h('span', {})),
     l.kind === 'ground' && l.note ? h('div', { class: 'muted dc-note' }, l.note) : null);
 }
@@ -73,7 +73,7 @@ function transferCard(g, date, day) {
   const waits = transferWaits(g.items);
   const rows = [];
   g.items.forEach((e, i) => {
-    if (waits[i] > 9) rows.push(h('div', { class: 'tr-wait muted' }, tr(`attesa a ${e.leg.dep} ${dur(waits[i])}`, `wait at ${e.leg.dep} ${dur(waits[i])}`)));
+    if (waits[i] > 9) rows.push(h('div', { class: 'tr-wait muted' }, tr(`attesa a ${e.leg.dep} ${dur(waits[i])}`, `wait at ${e.leg.dep} ${dur(waits[i])}`, `espera em ${e.leg.dep} ${dur(waits[i])}`)));
     const lb = transportLabel(e.leg, state.data.airports);
     const what = lb.detail ?? lb.name; // DH: "DH EJU 5066"; a terra: Trasferimento/Treno/Mezzo proprio
     rows.push(h('div', { class: 'tr-leg' },
@@ -84,9 +84,9 @@ function transferCard(g, date, day) {
   });
   return h('div', { class: 'dc-card transport group' },
     h('div', { class: 'dc-head' },
-      h('b', {}, `${icons} ${tr('Trasferimento', 'Positioning')}`),
-      crew ? h('button', { class: 'dc-crew muted', title: tr('Equipaggio', 'Crew'), onclick: (ev) => { ev.stopPropagation(); showCrew(day); } }, '👥 ', crew) : null,
-      h('span', { class: 'tr-more' }, tr('Dettagli ›', 'Details ›'))),
+      h('b', {}, `${icons} ${tr('Trasferimento', 'Positioning', 'Posicionamento')}`),
+      crew ? h('button', { class: 'dc-crew muted', title: tr('Equipaggio', 'Crew', 'Tripulação'), onclick: (ev) => { ev.stopPropagation(); showCrew(day); } }, '👥 ', crew) : null,
+      h('span', { class: 'tr-more' }, tr('Dettagli ›', 'Details ›', 'Detalhes ›'))),
     h('div', { class: 'dc-route' },
       h('span', { class: 'dc-iata' }, from ?? '—'),
       h('div', { class: 'dc-line' }, h('span', { class: 'dc-dur' }, dur(durationMin(first.depMs, last.arrMs))), h('i', {})),
@@ -98,8 +98,8 @@ function transferCard(g, date, day) {
 }
 
 function freeCard(day) {
-  const title = { off: 'OFF', vacation: tr('Ferie', 'Leave'), rest: tr('Giorno X', 'Day X'), blank: '—' }[day.kind] ?? kindOf(day).label;
-  const sub = day.kind === 'rest' ? tr('Nessun nuovo servizio', 'No new duty') : day.code && day.code !== title ? day.code : '';
+  const title = { off: 'OFF', vacation: tr('Ferie', 'Leave', 'Férias'), rest: tr('Giorno X', 'Day X', 'Dia X'), blank: '—' }[day.kind] ?? kindOf(day).label;
+  const sub = day.kind === 'rest' ? tr('Nessun nuovo servizio', 'No new duty', 'Sem novo serviço') : day.code && day.code !== title ? day.code : '';
   return h('div', { class: `dc-card free ${day.kind}` }, h('b', {}, title), sub ? h('small', { class: 'muted' }, sub) : null);
 }
 
@@ -114,7 +114,7 @@ function hotelPill(day) {
     },
   }, h('span', { class: 'dc-hotel-ico' }, '🛏'),
   h('span', { class: 'dc-hotel-txt' },
-    h('span', { class: 'dc-hotel-name' }, info?.tbd ? tr('Hotel da definire', 'Hotel to be confirmed') : info?.name ?? day.hotel.code),
+    h('span', { class: 'dc-hotel-name' }, info?.tbd ? tr('Hotel da definire', 'Hotel to be confirmed', 'Hotel a confirmar') : info?.name ?? day.hotel.code),
     h('small', { class: 'dc-hotel-sub' }, [info?.city, day.hotel.airport].filter(Boolean).join(' · '))),
   h('span', { class: 'chev' }, '›'));
 }
@@ -129,7 +129,7 @@ export function dayBlock(day, today) {
     h('div', { class: 'db-dow' }, dowName(day.date)),
     h('div', { class: 'db-n' }, d.getUTCDate()),
     h('div', { class: 'db-m' }, monthShort(d.getUTCMonth())),
-    changed ? h('div', { class: 'db-dot', title: tr('Modificato dall’ultimo import', 'Changed since the last import') }) : null);
+    changed ? h('div', { class: 'db-dot', title: tr('Modificato dall’ultimo import', 'Changed since the last import', 'Alterado desde a última importação') }) : null);
 
   const body = [];
   const base = state.data.pilot?.base ?? 'MXP';
@@ -146,18 +146,18 @@ export function dayBlock(day, today) {
     }
     if (ci && ci.airport === base) {
       const t = times(ci.ms - homeTravelMin() * 60000, ci.airport, day.date);
-      if (t?.loc) tops.push(h('div', { class: 'db-top pickup' }, `🏠 ${tr('Partenza da casa', 'Leave home')} ${t.loc} LT`));
+      if (t?.loc) tops.push(h('div', { class: 'db-top pickup' }, `🏠 ${tr('Partenza da casa', 'Leave home', 'Sair de casa')} ${t.loc} LT`));
     }
     const ftdt = [day.ft && hhmmToMinutes(day.ft) ? `FT ${mmToHm(hhmmToMinutes(day.ft))}` : null, day.dt && hhmmToMinutes(day.dt) ? `DT ${mmToHm(hhmmToMinutes(day.dt))}` : null].filter(Boolean).join(' · ');
     if (ci) {
       const t = times(ci.ms, ci.airport, day.date);
       tops.push(h('div', { class: 'db-top' }, h('span', {}, `Report ${ci.airport ?? ''} `, h('b', {}, `${t?.utc ?? '—'}z`), t?.loc ? h('small', { class: 'muted' }, ` ${t.loc} LT`) : null), ftdt ? h('span', { class: 'muted' }, ftdt) : null));
-    } else if (ftdt) tops.push(h('div', { class: 'db-top' }, h('span', { class: 'muted' }, tr('↤ dal giorno prima', '↤ from the day before')), h('span', { class: 'muted' }, ftdt)));
+    } else if (ftdt) tops.push(h('div', { class: 'db-top' }, h('span', { class: 'muted' }, tr('↤ dal giorno prima', '↤ from the day before', '↤ do dia anterior')), h('span', { class: 'muted' }, ftdt)));
     body.push(...tops);
 
     if (day.kind === 'standby' || day.kind === 'medical') {
       const w = tl.window;
-      const title = day.kind === 'medical' ? `🩺 ${tr('Visita medica', 'Medical check')}` : day.code === 'RESERVE' ? 'Reserve' : 'Stand-by';
+      const title = day.kind === 'medical' ? `🩺 ${tr('Visita medica', 'Medical check', 'Exame médico')}` : day.code === 'RESERVE' ? 'Reserve' : 'Stand-by';
       body.push(h('div', { class: `dc-card ${day.kind}` },
         h('div', { class: 'dc-head' }, h('b', {}, title), h('span', { class: 'muted' }, [day.code, day.airport].filter(Boolean).join(' · '))),
         w ? h('div', { class: 'dc-times' }, timeCell(w.startMs, day.airport, day.date), h('span', {}), timeCell(w.endMs, day.airport, day.date, 'right')) : null,
@@ -171,14 +171,14 @@ export function dayBlock(day, today) {
         const prev = lastOf(parts[i - 1]);
         const e = firstOf(x);
         const gap = durationMin(prev.arrMs, e.depMs);
-        if (gap != null && gap > 0 && prev.leg.arr === e.leg.dep) body.push(h('div', { class: 'db-ground muted' }, tr(`${dur(gap)} a terra`, `${dur(gap)} on ground`)));
+        if (gap != null && gap > 0 && prev.leg.arr === e.leg.dep) body.push(h('div', { class: 'db-ground muted' }, tr(`${dur(gap)} a terra`, `${dur(gap)} on ground`, `${dur(gap)} em terra`)));
       }
       body.push(x.group ? transferCard(x, day.date, day) : legCard(x, day.date, day));
     });
     if (co) {
       const t = times(co.ms, co.airport, day.date);
       body.push(h('div', { class: 'db-bottom muted' }, `Check-out ${co.airport ?? ''} ${t?.utc ?? '—'}z${t?.loc ? ` · ${t.loc} LT` : ''}`));
-    } else if (ci) body.push(h('div', { class: 'db-bottom muted' }, tr('continua il giorno dopo ↦', 'continues next day ↦')));
+    } else if (ci) body.push(h('div', { class: 'db-bottom muted' }, tr('continua il giorno dopo ↦', 'continues next day ↦', 'continua no dia seguinte ↦')));
   } else {
     for (const line of tailLines(day.date)) body.push(h('div', { class: 'db-top muted' }, line));
     body.push(freeCard(day));

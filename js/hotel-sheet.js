@@ -23,14 +23,14 @@ function stayDays(date, apt) {
 
 function weatherRow(info, date) {
   if (!state.settings.weatherOn) {
-    return h('p', { class: 'muted hs-note' }, tr('Meteo spento: si accende in Altro → Meteo.', 'Weather is off: turn it on in More → Weather.'));
+    return h('p', { class: 'muted hs-note' }, tr('Meteo spento: si accende in Altro → Meteo.', 'Weather is off: turn it on in More → Weather.', 'A meteorologia está desligada: liga-a em Mais → Meteorologia.'));
   }
   const airports = state.data.airports;
   const offset = (ms) => utcOffsetHours(ms, info.airport, airports);
   const days = stayDays(date, info.airport);
   const sums = days.map(({ d }) => dailySummary(state.weather?.cache, info.airport, d, offset));
   if (!sums.some(Boolean)) {
-    return h('p', { class: 'muted hs-note' }, tr('Meteo non disponibile: ci sono previsioni solo per i prossimi 15 giorni.', 'No weather: forecasts are only available for the next 15 days.'));
+    return h('p', { class: 'muted hs-note' }, tr('Meteo non disponibile: ci sono previsioni solo per i prossimi 15 giorni.', 'No weather: forecasts are only available for the next 15 days.', 'Sem meteorologia: as previsões só existem para os próximos 15 dias.'));
   }
   const cells = days.map(({ d, stay }, k) => {
     const w = sums[k];
@@ -42,7 +42,7 @@ function weatherRow(info, date) {
             w.pop != null && w.pop >= 10 ? h('div', { class: 'hs-pop' }, `💧 ${w.pop}%`) : null]
         : h('div', { class: 'hs-na muted' }, '—'));
   });
-  return [h('div', { class: 'hs-wx' }, cells), h('p', { class: 'muted hs-note', style: 'margin-top:2px' }, tr('Il primo e l’ultimo giorno (più chiari) sono quello prima dell’arrivo e quello dopo la ripartenza.', 'The first and last days (lighter) are the day before arrival and the day after departure.') + (days.length > 4 ? tr(' Scorri per vederli tutti.', ' Swipe to see them all.') : ''))];
+  return [h('div', { class: 'hs-wx' }, cells), h('p', { class: 'muted hs-note', style: 'margin-top:2px' }, tr('Il primo e l’ultimo giorno (più chiari) sono quello prima dell’arrivo e quello dopo la ripartenza.', 'The first and last days (lighter) are the day before arrival and the day after departure.', 'O primeiro e o último dia (mais claros) são o dia antes da chegada e o dia depois da partida.') + (days.length > 4 ? tr(' Scorri per vederli tutti.', ' Swipe to see them all.', ' Desliza para os ver todos.') : ''))];
 }
 
 export function showHotel(hotel, date) {
@@ -52,17 +52,17 @@ export function showHotel(hotel, date) {
   const close = () => back.remove();
   const q = info.mapsQuery ? encodeURIComponent(info.mapsQuery) : null;
   const row = (label, value) => (value ? h('div', { class: 'hs-row' }, h('span', { class: 'muted' }, label), value) : null);
-  const sheet = h('div', { class: 'hs', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Hotel', 'Hotel') },
+  const sheet = h('div', { class: 'hs', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Hotel', 'Hotel', 'Hotel') },
     h('div', { class: 'hs-grip' }),
     h('div', { class: 'hs-code muted' }, `${info.code}${info.airport ? ` · ${info.airport}` : ''}`),
-    h('h2', { class: 'hs-name' }, info.tbd ? tr('Hotel da definire', 'Hotel to be confirmed') : info.name),
+    h('h2', { class: 'hs-name' }, info.tbd ? tr('Hotel da definire', 'Hotel to be confirmed', 'Hotel a confirmar') : info.name),
     info.city ? h('div', { class: 'hs-city muted' }, info.city) : null,
     weatherRow(info, date),
-    info.tel ? h('div', { class: 'hs-rows' }, row(tr('Telefono', 'Phone'), h('a', { href: `tel:${info.tel}` }, info.phone))) : null,
+    info.tel ? h('div', { class: 'hs-rows' }, row(tr('Telefono', 'Phone', 'Telefone'), h('a', { href: `tel:${info.tel}` }, info.phone))) : null,
     // Google Maps funziona sia su iPhone sia su Android
-    q ? h('a', { class: 'btn', href: `https://www.google.com/maps/search/?api=1&query=${q}`, target: '_blank', rel: 'noopener', style: 'text-decoration:none' }, tr('Apri in Google Maps', 'Open in Google Maps')) : null,
-    state.settings.weatherOn ? h('p', { class: 'muted hs-note' }, tr('Meteo: Open-Meteo', 'Weather: Open-Meteo')) : null,
-    h('button', { class: 'btn secondary', onclick: close }, tr('Chiudi', 'Close')));
+    q ? h('a', { class: 'btn', href: `https://www.google.com/maps/search/?api=1&query=${q}`, target: '_blank', rel: 'noopener', style: 'text-decoration:none' }, tr('Apri in Google Maps', 'Open in Google Maps', 'Abrir no Google Maps')) : null,
+    state.settings.weatherOn ? h('p', { class: 'muted hs-note' }, tr('Meteo: Open-Meteo', 'Weather: Open-Meteo', 'Meteorologia: Open-Meteo')) : null,
+    h('button', { class: 'btn secondary', onclick: close }, tr('Chiudi', 'Close', 'Fechar')));
   const back = h('div', { class: 'hs-back', onclick: (e) => e.target === back && close() }, sheet);
   document.body.append(back);
   const onKey = (e) => {

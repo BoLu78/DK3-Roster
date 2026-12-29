@@ -46,9 +46,9 @@ export function showCrew(day) {
   const names = () => state.settings.crewNames ?? {};
 
   const person = (p) => {
-    const nameEl = h('span', { class: 'cr-name' }, p.code === me ? tr('Tu', 'You') : names()[p.code] ?? '');
+    const nameEl = h('span', { class: 'cr-name' }, p.code === me ? tr('Tu', 'You', 'Tu') : names()[p.code] ?? '');
     const edit = () => {
-      const inp = h('input', { class: 'cr-input', value: names()[p.code] ?? '', placeholder: tr('Nome (facoltativo)', 'Name (optional)'), maxlength: 40 });
+      const inp = h('input', { class: 'cr-input', value: names()[p.code] ?? '', placeholder: tr('Nome (facoltativo)', 'Name (optional)', 'Nome (opcional)'), maxlength: 40 });
       const save = () => {
         const v = inp.value.trim();
         state.settings.crewNames = { ...names() };
@@ -66,21 +66,21 @@ export function showCrew(day) {
       h('b', { class: 'cr-code' }, p.code),
       p.tag ? h('span', { class: 'cr-tag' }, p.tag) : null,
       nameEl,
-      p.code === me ? null : h('button', { class: 'cr-edit', 'aria-label': tr('Scrivi il nome', 'Write the name'), onclick: edit }, '✎'));
+      p.code === me ? null : h('button', { class: 'cr-edit', 'aria-label': tr('Scrivi il nome', 'Write the name', 'Escreve o nome'), onclick: edit }, '✎'));
   };
   const section = (title, list) => (list?.length ? [h('div', { class: 'cr-sec muted' }, `${title} (${list.length})`), list.map(person)] : null);
   const groups = crewGroups(day);
 
-  const sheet = h('div', { class: 'hs', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Equipaggio', 'Crew') },
+  const sheet = h('div', { class: 'hs', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Equipaggio', 'Crew', 'Tripulação') },
     h('div', { class: 'hs-grip' }),
-    h('h2', { class: 'hs-name' }, `👥 ${tr('Equipaggio', 'Crew')}`),
+    h('h2', { class: 'hs-name' }, `👥 ${tr('Equipaggio', 'Crew', 'Tripulação')}`),
     groups.length ? groups.map((g) => h('div', { class: 'cr-group' },
       h('div', { class: 'cr-legs' }, g.legs.join(' · ')),
-      section('Cockpit', g.crew.cockpit), section(tr('Cabina', 'Cabin'), g.crew.cabin), section(tr('Altri', 'Others'), g.crew.other)))
+      section('Cockpit', g.crew.cockpit), section(tr('Cabina', 'Cabin', 'Cabine'), g.crew.cabin), section(tr('Altri', 'Others', 'Outros'), g.crew.other)))
       : null,
-    !groups.length ? h('p', { class: 'muted' }, tr('Nessun equipaggio per questo giorno.', 'No crew for this day.')) : null,
-    h('p', { class: 'muted hs-note' }, tr('Il PDF riporta solo le sigle. Con ✎ puoi scrivere il nome: resta solo su questo telefono.', 'The PDF only lists crew codes. Tap ✎ to write a name: it stays on this phone only.')),
-    h('button', { class: 'btn secondary', onclick: close }, tr('Chiudi', 'Close')));
+    !groups.length ? h('p', { class: 'muted' }, tr('Nessun equipaggio per questo giorno.', 'No crew for this day.', 'Sem tripulação para este dia.')) : null,
+    h('p', { class: 'muted hs-note' }, tr('Il PDF riporta solo le sigle. Con ✎ puoi scrivere il nome: resta solo su questo telefono.', 'The PDF only lists crew codes. Tap ✎ to write a name: it stays on this phone only.', 'O PDF só indica os códigos da tripulação. Toca em ✎ para escrever um nome: fica apenas neste telemóvel.')),
+    h('button', { class: 'btn secondary', onclick: close }, tr('Chiudi', 'Close', 'Fechar')));
   const back = h('div', { class: 'hs-back', onclick: (e) => e.target === back && close() }, sheet);
   document.body.append(back);
 }

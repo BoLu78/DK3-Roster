@@ -22,9 +22,9 @@ const BAR = {
   standby: { label: 'SBY', cls: 'k-standby' },
   reserve: { label: 'RSV', cls: 'k-reserve' },
   sim: { label: 'SIM', cls: 'k-sim' },
-  ground: { get label() { return tr('TERRA', 'GND'); }, cls: 'k-sim' },
+  ground: { get label() { return tr('TERRA', 'GND', 'GND'); }, cls: 'k-sim' },
   off: { label: 'OFF', cls: 'k-off' },
-  vacation: { get label() { return tr('🌴 FER', '🌴 LV'); }, cls: 'k-vac' },
+  vacation: { get label() { return tr('🌴 FER', '🌴 LV', '🌴 LV'); }, cls: 'k-vac' },
   rest: { label: 'X', cls: 'k-off' },
   transport: { label: '➜ TSP', cls: 'k-transport' },
   medical: { label: '🩺 MED', cls: 'k-medical' },
@@ -38,7 +38,7 @@ function dayBarOf(day) {
 // n = quante colonne (giorni) occupa la barra: in una sola colonna c'è poco spazio
 function tripLabel(trip, n) {
   if (trip.kind === 'sim') return 'SIM';
-  if (trip.kind === 'ground') return (trip.duties[0]?.legs[0]?.leg.code ?? tr('TERRA', 'GND')).split('_')[0];
+  if (trip.kind === 'ground') return (trip.duties[0]?.legs[0]?.leg.code ?? tr('TERRA', 'GND', 'GND')).split('_')[0];
   const icon = trip.kind === 'flight' ? '✈︎' : '➜';
   const s = trip.stops;
   if (n === 1) return `${icon} ${s[0] ?? ''}${s.length > 1 ? `+${s.length - 1}` : ''}`.trim();
@@ -97,7 +97,7 @@ function selectedCard(date) {
       rows.push(h('div', { class: 'cl' }, h('div', { class: 'cl-t' }, l.kind === 'flight' ? `${l.airline ?? ''}${l.number}` : l.code ?? '', ' · ', `${l.dep ?? ''} → ${l.arr ?? ''}`, l.ac ? h('span', { class: 'muted' }, ` · ${l.ac}`) : null),
         h('div', {}, line(e.depMs, l.dep), ' → ', line(e.arrMs, l.arr)),
         airlineNote(l) ? h('div', { class: 'airline-note' }, airlineNote(l)) : null,
-        l.takeoff || l.landing ? h('div', { class: 'muted', style: 'font-size:12.5px' }, [l.takeoff ? tr('Decollo', 'Take-off') : null, l.landing ? tr('Atterraggio', 'Landing') : null].filter(Boolean).join(' + ')) : null));
+        l.takeoff || l.landing ? h('div', { class: 'muted', style: 'font-size:12.5px' }, [l.takeoff ? tr('Decollo', 'Take-off', 'Descolagem') : null, l.landing ? tr('Atterraggio', 'Landing', 'Aterragem') : null].filter(Boolean).join(' + ')) : null));
     } else if (e.t === 'pickup') rows.push(h('div', { class: 'cl' }, h('div', { class: 'cl-t' }, 'Pick up'), h('div', {}, line(e.ms, day.checkIn?.airport ?? day.airport))));
     else rows.push(h('div', { class: 'cl' }, h('div', { class: 'cl-t' }, eventName(e.label, e.t === 'ci' ? 'C/I' : 'C/O'), ' ', e.airport ?? ''), h('div', {}, line(e.ms, e.airport))));
   }
@@ -107,8 +107,8 @@ function selectedCard(date) {
     day.kind === 'flight' || day.kind === 'transport' ? h('div', { class: 'selroute' }, arrowRoute(day) || '') : null,
     rows,
     day.ft || day.dt ? h('div', { class: 'cl muted' }, `FT ${day.ft ?? '—'} · DT ${day.dt ?? '—'}`) : null,
-    day.hotel ? h('button', { class: 'cl hotel-line', onclick: (e) => { e.stopPropagation(); showHotel(day.hotel, day.date); } }, `🛏 ${day.hotel.code} ${day.hotel.airport ?? ''} · ${hotelInfo(day.hotel, state.data.airports)?.name ?? tr('da definire', 'to be confirmed')} ›`) : null,
-    h('button', { class: 'btn secondary', style: 'margin-top:10px', onclick: () => actions.openDay(date) }, tr('Dettaglio completo', 'Full details')));
+    day.hotel ? h('button', { class: 'cl hotel-line', onclick: (e) => { e.stopPropagation(); showHotel(day.hotel, day.date); } }, `🛏 ${day.hotel.code} ${day.hotel.airport ?? ''} · ${hotelInfo(day.hotel, state.data.airports)?.name ?? tr('da definire', 'to be confirmed', 'a confirmar')} ›`) : null,
+    h('button', { class: 'btn secondary', style: 'margin-top:10px', onclick: () => actions.openDay(date) }, tr('Dettaglio completo', 'Full details', 'Detalhes completos')));
 }
 
 export function renderCalendar(view) {
@@ -126,10 +126,10 @@ export function renderCalendar(view) {
   parts.push(h('div', { class: 'summary' },
     h('div', {}, h('b', {}, mmToHm(s.ft)), h('small', {}, 'FT')),
     h('div', {}, h('b', {}, mmToHm(s.dt)), h('small', {}, 'DT')),
-    h('div', {}, h('b', {}, s.flightDays), h('small', {}, tr('Giorni volo', 'Flight days'))),
+    h('div', {}, h('b', {}, s.flightDays), h('small', {}, tr('Giorni volo', 'Flight days', 'Dias de voo'))),
     h('div', {}, h('b', {}, s.standbyDays + s.reserveDays), h('small', {}, 'Sby/Rsv'))));
   parts.push(h('div', { class: 'legend' },
-    [['k-flight', tr('Rotazione', 'Rotation')], ['k-transport', tr('Trasferimento', 'Positioning')], ['k-standby', 'Stand-by'], ['k-reserve', 'Reserve'], ['k-sim', tr('Sim / terra', 'Sim / ground')], ['k-medical', tr('Visita medica', 'Medical check')], ['k-vac', tr('Ferie', 'Leave')], ['k-off', 'OFF']].map(([c, t]) => h('span', { class: c }, h('i'), t)),
+    [['k-flight', tr('Rotazione', 'Rotation', 'Rotação')], ['k-transport', tr('Trasferimento', 'Positioning', 'Posicionamento')], ['k-standby', 'Stand-by'], ['k-reserve', 'Reserve'], ['k-sim', tr('Sim / terra', 'Sim / ground', 'Sim / terra')], ['k-medical', tr('Visita medica', 'Medical check', 'Exame médico')], ['k-vac', tr('Ferie', 'Leave', 'Férias')], ['k-off', 'OFF']].map(([c, t]) => h('span', { class: c }, h('i'), t)),
     h('span', {}, '🛏 hotel')));
   view.replaceChildren(...parts);
 }
