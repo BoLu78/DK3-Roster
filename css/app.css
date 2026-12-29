@@ -536,5 +536,7 @@ a.btn { text-decoration: none; box-sizing: border-box; }
 .delay-field.fixed .lock { font-size: 13px; opacity: .6; width: 22px; text-align: center; }
 .rest-table td:first-child, .rest-table th:first-child { text-align: left; }
 .rest-table tr.cur td { background: var(--accent-soft, rgba(10,132,255,.08)); font-weight: 600; }
-.rest-table td.warn { color: #c77700; font-weight: 600; }
-.rest-table td.ok { color: var(--ok, #2e7d32); }
+.bal-pos { color: #1f9d48 !important; font-weight: 700; }
+.bal-neg { color: #d62d2d !important; font-weight: 700; }
+.bal-zero { color: var(--text, #000) !important; font-weight: 700; }
+.bal-legend { display: flex; gap: 14px; font-size: 13px; margin: 4px 0 2px; }

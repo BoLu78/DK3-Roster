@@ -146,6 +146,7 @@ function printedOff(key) {
 }
 
 const monLabel = (k) => `${monthShort(Number(k.slice(5, 7)) - 1)} ${k.slice(2, 4)}`;
+const balCls = (n) => (n > 0 ? 'bal-pos' : n < 0 ? 'bal-neg' : 'bal-zero');
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 // Saldo riposi: credito = spettanti − goduti, mese per mese e progressivo
@@ -160,18 +161,19 @@ function restBalanceCard(key) {
   const incomplete = months.filter((m) => !m.complete && (!start || m.key >= start.month)).map((m) => monLabel(m.key));
   const tot = b.total;
   const head = h('div', { class: 'fdp-sum' },
-    h('div', { class: 'big-num' }, signed(tot)),
-    h('small', {}, tot > 0 ? tr(`riposi a credito (te ne devono ${tot})`, `days off owed to you (${tot})`, `folgas a crédito (devem-te ${tot})`)
-      : tot < 0 ? tr(`riposi in più del dovuto (${-tot})`, `days off more than due (${-tot})`, `folgas a mais do devido (${-tot})`)
-      : tr('in pari', 'even', 'equilibrado')));
+    h('div', { class: `big-num ${balCls(tot)}` }, signed(tot)),
+    h('small', {}, tot > 0 ? tr(`a credito: te ne devono ${tot}`, `in credit: ${tot} owed to you`, `a crédito: devem-te ${tot}`)
+      : tot < 0 ? tr(`a debito: ne hai avuti ${-tot} in più`, `in debit: you had ${-tot} extra`, `a débito: tiveste ${-tot} a mais`)
+      : tr('in pari', 'even', 'equilibrado')),
+    h('div', { class: 'bal-legend' }, h('span', { class: 'bal-pos' }, tr('● credito', '● credit', '● crédito')), h('span', { class: 'bal-neg' }, tr('● debito', '● debit', '● débito')), h('span', { class: 'bal-zero' }, tr('● pari', '● even', '● equilibrado'))));
   const rows = b.rows.map((r) => h('tr', { class: r.key === key ? 'cur' : '' },
     h('td', {}, monLabel(r.key), r.source === 'pdf' ? h('small', { class: 'muted' }, ' PDF') : null),
     h('td', {}, String(r.free)), h('td', {}, String(r.due)),
-    h('td', { class: r.credit > 0 ? 'warn' : r.credit < 0 ? 'ok' : '' }, signed(r.credit)),
-    h('td', {}, h('b', {}, signed(r.running)))));
+    h('td', { class: balCls(r.credit) }, signed(r.credit)),
+    h('td', { class: balCls(r.running) }, h('b', {}, signed(r.running)))));
   const table = b.rows.length ? h('table', { class: 'plan-table rest-table' },
     h('thead', {}, h('tr', {}, h('th', {}, tr('Mese', 'Month', 'Mês')), h('th', {}, tr('Goduti', 'Taken', 'Gozadas')), h('th', {}, tr('Spettanti', 'Due', 'Devidas')), h('th', {}, tr('Credito', 'Owed', 'Crédito')), h('th', {}, tr('Totale', 'Total', 'Total')))),
-    h('tbody', {}, start ? h('tr', {}, h('td', { colspan: 4 }, tr(`Saldo iniziale (prima di ${monLabel(start.month)})`, `Starting balance (before ${monLabel(start.month)})`, `Saldo inicial (antes de ${monLabel(start.month)})`)), h('td', {}, h('b', {}, signed(b.startCredit)))) : null, rows))
+    h('tbody', {}, start ? h('tr', {}, h('td', { colspan: 4 }, tr(`Saldo iniziale (prima di ${monLabel(start.month)})`, `Starting balance (before ${monLabel(start.month)})`, `Saldo inicial (antes de ${monLabel(start.month)})`)), h('td', { class: balCls(b.startCredit) }, h('b', {}, signed(b.startCredit)))) : null, rows))
     : h('p', { class: 'muted' }, tr('Nessun mese completo importato.', 'No complete month imported.', 'Nenhum mês completo importado.'));
   const owed = b.rows.filter((r) => r.credit > 0).map((r) => h('li', {}, tr(`${monLabel(r.key)}: ${r.credit} da restituire entro fine ${monLabel(r.returnBy)}`, `${monLabel(r.key)}: ${r.credit} to be returned by end of ${monLabel(r.returnBy)}`, `${monLabel(r.key)}: ${r.credit} a devolver até ao fim de ${monLabel(r.returnBy)}`)));
   return h('div', { class: 'card' }, h('h2', {}, tr('Saldo riposi (contratto)', 'Days-off balance (contract)', 'Saldo de folgas (contrato)')),
