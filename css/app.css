@@ -540,3 +540,6 @@ a.btn { text-decoration: none; box-sizing: border-box; }
 .bal-neg { color: #d62d2d !important; font-weight: 700; }
 .bal-zero { color: var(--text, #000) !important; font-weight: 700; }
 .bal-legend { display: flex; gap: 14px; font-size: 13px; margin: 4px 0 2px; }
+.rest-table th, .rest-table td { padding: 8px 3px; font-size: 15px; }
+.rest-table thead th { font-size: 12px; }
+.rest-table td small { display: block; font-size: 11px; }
