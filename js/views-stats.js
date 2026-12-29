@@ -1,7 +1,8 @@
 // Statistiche FT / DT e confronto con i totali stampati nel PDF.
 import { h, fmtMonth, mmToHm, todayIso, fmtDayShort, daysInMonth } from './util.js';
+import { monthShort } from '../src/i18n.js';
 import { state, saveSettings, monthDays, monthKeys, guaranteedMin } from './state.js';
-import { monthSummary, rolling, LIMITS, annualSummary, contractualRest } from '../src/stats.js';
+import { monthSummary, rolling, LIMITS, annualSummary, contractualRest, offBalance } from '../src/stats.js';
 import { isSickDay, isInjuryDay, isVacationDay } from '../src/contract.js';
 import { checkTotals } from '../src/parser.js';
 import { fmtHM as hmm } from '../src/ftl.js';
@@ -129,6 +130,60 @@ function ftlSummary(mine, view) {
   ];
 }
 
+// giorni di assenza che assorbono riposi: ferie, malattia, infortunio (+ malattia aggiunta a mano)
+function absenceCount(key, days) {
+  const extra = Number((state.settings.sickDays ?? {})[key] ?? 0) || 0;
+  return days.filter((d) => isVacationDay(d) || isSickDay(d) || isInjuryDay(d)).length + extra;
+}
+
+// numeri stampati da NetLine (Off days / Off claim) se un PDF copre il mese intero
+function printedOff(key) {
+  const end = `${key}-${String(daysInMonth(key)).padStart(2, '0')}`;
+  const imp = state.imports
+    .filter((i) => i.roster.meta.periodStart === `${key}-01` && i.roster.meta.periodEnd === end && i.roster.totals?.offDays != null && i.roster.totals?.offClaim != null)
+    .sort((a, b) => (b.roster.meta.printedAt ?? b.importedAt).localeCompare(a.roster.meta.printedAt ?? a.importedAt))[0];
+  return imp ? { offDays: imp.roster.totals.offDays, offClaim: imp.roster.totals.offClaim } : null;
+}
+
+const monLabel = (k) => `${monthShort(Number(k.slice(5, 7)) - 1)} ${k.slice(2, 4)}`;
+const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+
+// Saldo riposi: credito = spettanti − goduti, mese per mese e progressivo
+function restBalanceCard(key) {
+  const months = monthKeys().map((k) => {
+    const days = monthDays(k);
+    const r = contractualRest(days, absenceCount(k, days));
+    return { key: k, free: r.free, due: r.due, printed: printedOff(k), complete: days.length >= daysInMonth(k) };
+  });
+  const start = state.settings.offStart?.month ? state.settings.offStart : null;
+  const b = offBalance(months, start);
+  const incomplete = months.filter((m) => !m.complete && (!start || m.key >= start.month)).map((m) => monLabel(m.key));
+  const tot = b.total;
+  const head = h('div', { class: 'fdp-sum' },
+    h('div', { class: 'big-num' }, signed(tot)),
+    h('small', {}, tot > 0 ? tr(`riposi a credito (te ne devono ${tot})`, `days off owed to you (${tot})`, `folgas a crédito (devem-te ${tot})`)
+      : tot < 0 ? tr(`riposi in più del dovuto (${-tot})`, `days off more than due (${-tot})`, `folgas a mais do devido (${-tot})`)
+      : tr('in pari', 'even', 'equilibrado')));
+  const rows = b.rows.map((r) => h('tr', { class: r.key === key ? 'cur' : '' },
+    h('td', {}, monLabel(r.key), r.source === 'pdf' ? h('small', { class: 'muted' }, ' PDF') : null),
+    h('td', {}, String(r.free)), h('td', {}, String(r.due)),
+    h('td', { class: r.credit > 0 ? 'warn' : r.credit < 0 ? 'ok' : '' }, signed(r.credit)),
+    h('td', {}, h('b', {}, signed(r.running)))));
+  const table = b.rows.length ? h('table', { class: 'plan-table rest-table' },
+    h('thead', {}, h('tr', {}, h('th', {}, tr('Mese', 'Month', 'Mês')), h('th', {}, tr('Goduti', 'Taken', 'Gozadas')), h('th', {}, tr('Spettanti', 'Due', 'Devidas')), h('th', {}, tr('Credito', 'Owed', 'Crédito')), h('th', {}, tr('Totale', 'Total', 'Total')))),
+    h('tbody', {}, start ? h('tr', {}, h('td', { colspan: 4 }, tr(`Saldo iniziale (prima di ${monLabel(start.month)})`, `Starting balance (before ${monLabel(start.month)})`, `Saldo inicial (antes de ${monLabel(start.month)})`)), h('td', {}, h('b', {}, signed(b.startCredit)))) : null, rows))
+    : h('p', { class: 'muted' }, tr('Nessun mese completo importato.', 'No complete month imported.', 'Nenhum mês completo importado.'));
+  const owed = b.rows.filter((r) => r.credit > 0).map((r) => h('li', {}, tr(`${monLabel(r.key)}: ${r.credit} da restituire entro fine ${monLabel(r.returnBy)}`, `${monLabel(r.key)}: ${r.credit} to be returned by end of ${monLabel(r.returnBy)}`, `${monLabel(r.key)}: ${r.credit} a devolver até ao fim de ${monLabel(r.returnBy)}`)));
+  return h('div', { class: 'card' }, h('h2', {}, tr('Saldo riposi (contratto)', 'Days-off balance (contract)', 'Saldo de folgas (contrato)')),
+    head, table,
+    owed.length ? h('ul', { class: 'fdp-note', style: 'margin:6px 0 0 18px;padding:0' }, owed) : null,
+    incomplete.length ? h('small', { class: 'muted', style: 'display:block;margin-top:6px' }, tr(`Esclusi perché non completi: ${incomplete.join(', ')}.`, `Left out because incomplete: ${incomplete.join(', ')}.`, `Excluídos por estarem incompletos: ${incomplete.join(', ')}.`)) : null,
+    h('small', { class: 'fdp-note' }, tr(
+      'Spettanti: 10 al mese meno 1 ogni 3 giorni di ferie, malattia o infortunio (CQPN art. 7). “PDF” = numeri Off days / Off claim stampati da NetLine, altrimenti calcolo dell’app. I riposi non goduti vanno restituiti entro il quadrimestre successivo o pagati (1/26 × 1,5). Il contratto non dice in modo esplicito se un mese programmato con 7–9 riposi crea credito: verifica con l’ufficio turni. Il saldo iniziale si imposta in Altro.',
+      'Due: 10 per month minus 1 every 3 days of leave, sickness or injury (CQPN art. 7). “PDF” = Off days / Off claim printed by NetLine, otherwise the app’s calculation. Days off not taken must be returned within the following four-month period or paid (1/26 × 1.5). The contract does not say explicitly whether a month planned with 7–9 days off creates a credit: check with crew planning. The starting balance is set in More.',
+      'Devidas: 10 por mês menos 1 por cada 3 dias de férias, doença ou acidente (CQPN art. 7). “PDF” = Off days / Off claim impressos pelo NetLine, caso contrário o cálculo da app. As folgas não gozadas devem ser devolvidas no quadrimestre seguinte ou pagas (1/26 × 1,5). O contrato não diz explicitamente se um mês programado com 7–9 folgas cria crédito: confirma com o planeamento. O saldo inicial define-se em Mais.')));
+}
+
 export function renderStats(view) {
   const key = state.month;
   const days = monthDays(key);
@@ -153,14 +208,13 @@ export function renderStats(view) {
       ftlSummary(mine, view),
       free ? h('div', { class: 'cmp' }, h('span', {}, tr('Giorni liberi (minimo 7 al mese)', 'Days off (minimum 7 per month)', 'Dias de folga (mínimo 7 por mês)')), h('b', { class: free.free >= 7 ? 'ok' : 'bad' }, `${free.free}`)) : null,
       (() => {
-        const absences = days.filter((d) => isVacationDay(d) || isSickDay(d) || isInjuryDay(d)).length;
-        const rest = contractualRest(days, absences);
+        const rest = contractualRest(days, absenceCount(key, days));
         const year = Number(key.slice(0, 4));
         const annual = annualSummary([...state.data.days.values()], year);
         const dutyYear = ftl.cumulative.annual?.[year]?.dutyMin;
         return [
           h('div', { class: 'cmp' },
-            h('span', {}, tr(`Riposi contrattuali (spettanti ${rest.due}, minimo 7)`, `Contractual days off (${rest.due} due, minimum 7)`, `Folgas contratuais (${rest.due} devidas, mínimo 7)`),
+            h('span', {}, tr(`Riposi contrattuali (spettanti ${rest.due}, minimo ${rest.min})`, `Contractual days off (${rest.due} due, minimum ${rest.min})`, `Folgas contratuais (${rest.due} devidas, mínimo ${rest.min})`),
               rest.absorbed ? h('small', { class: 'muted', style: 'display:block;font-size:12px' }, tr(`10 meno ${rest.absorbed} assorbiti dalle assenze`, `10 minus ${rest.absorbed} absorbed by absences`, `10 menos ${rest.absorbed} absorvidas por ausências`)) : null),
             h('b', { class: rest.belowMin ? 'bad' : rest.short ? '' : 'ok' }, `${rest.free}`)),
           h('div', { class: 'stats-subhead' }, tr(`Limiti annuali ${annual.year}`, `Annual limits ${annual.year}`, `Limites anuais ${annual.year}`)),
@@ -184,6 +238,8 @@ export function renderStats(view) {
         .map(([l, v]) => h('div', { class: 'cmp' }, h('span', {}, l), h('b', {}, v))))));
 
   if (state.settings.contract50 !== false) parts.push(contractCard(key, days, today, view));
+
+  parts.push(restBalanceCard(key));
 
   // confronto con i totali stampati nei PDF che coprono questo mese
   const imports = state.imports.filter((i) => i.roster.meta.periodStart?.startsWith(key) || i.roster.meta.periodEnd?.startsWith(key)).sort((a, b) => b.importedAt.localeCompare(a.importedAt));

@@ -534,3 +534,7 @@ a.btn { text-decoration: none; box-sizing: border-box; }
 .fdp-table tr.limit td b { font-size: 19px; }
 .delay-field.fixed > b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .delay-field.fixed .lock { font-size: 13px; opacity: .6; width: 22px; text-align: center; }
+.rest-table td:first-child, .rest-table th:first-child { text-align: left; }
+.rest-table tr.cur td { background: var(--accent-soft, rgba(10,132,255,.08)); font-weight: 600; }
+.rest-table td.warn { color: #c77700; font-weight: 600; }
+.rest-table td.ok { color: var(--ok, #2e7d32); }

@@ -1,6 +1,6 @@
 // "Altro": cronologia, impostazioni, backup, informazioni.
 import { h, fmtDayShort, fmtDayLong, fmtMonth, mmToHm } from './util.js';
-import { state, actions, saveSettings, homeTravelMin, guaranteedMin } from './state.js';
+import { state, actions, saveSettings, monthKeys, homeTravelMin, guaranteedMin } from './state.js';
 import { checkTotals } from '../src/parser.js';
 import { deleteImport, clearImports, replaceImports, putImport, allImports } from './db.js';
 import { VERSION } from './version.js';
@@ -122,6 +122,7 @@ export function renderMore(view) {
         h('li', {}, tr('Fai ogni tanto un backup da qui sotto e conservalo dove tieni i documenti importanti.', 'Make a backup below from time to time and keep it with your important documents.', 'Faz de vez em quando uma cópia de segurança abaixo e guarda-a com os teus documentos importantes.')))),
     h('details', { class: 'howto' }, h('summary', {}, tr(`Novità versione ${VERSION}`, `What’s new in ${VERSION}`, `Novidades da ${VERSION}`)),
       h('ul', {},
+        h('li', {}, tr('Saldo riposi in Statistiche: spettanti, goduti e credito mese per mese, con i numeri Off days / Off claim di NetLine e il saldo iniziale in Altro.', 'Days-off balance in Statistics: due, taken and owed month by month, using NetLine’s Off days / Off claim and a starting balance in More.', 'Saldo de folgas nas Estatísticas: devidas, gozadas e crédito mês a mês, com os números Off days / Off claim do NetLine e o saldo inicial em Mais.')),
         h('li', {}, tr('Nuova lingua: portoghese (Altro → Lingua). I termini tecnici restano in inglese.', 'New language: Portuguese (More → Language). Technical terms stay in English.', 'Nova língua: português (Mais → Língua). Os termos técnicos ficam em inglês.')),
         h('li', {}, tr('Ore minime garantite a scelta in Altro → Contratto e ruolo (standard 50 h).', 'Guaranteed hours can be chosen in More → Contract and role (standard 50 h).', 'As horas garantidas podem ser escolhidas em Mais → Contrato e função (padrão 50 h).')),
         h('li', {}, tr('Stand-by: nel dettaglio del giorno c’è la verifica (durata, quanto conta come servizio, fino a che ora una chiamata non riduce l’FDP).', 'Standby: the day details show a check (duration, how much counts as duty, until when a call-out does not reduce the FDP).', 'Stand-by: os detalhes do dia mostram uma verificação (duração, quanto conta como serviço, até quando uma chamada não reduz o FDP).')),
@@ -214,6 +215,28 @@ export function renderMore(view) {
     h('label', { class: 'field' }, h('span', {}, tr('Ore minime garantite al mese', 'Guaranteed hours per month', 'Horas garantidas por mês')), h('span', {}, gh, ' h')),
     h('label', { class: 'field' }, h('span', {}, tr('Mostra in Statistiche', 'Show in Statistics', 'Mostrar nas Estatísticas')), c50),
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:4px' }, tr(`Standard 50 h. Statistiche mostra quanto manca al minimo del mese e quante ore sono oltre. Il minimo scende di 1/30 (${perDay}) per ogni giorno di ferie o malattia.`, `Standard 50 h. Statistics shows how far you are from the month’s minimum and how many hours are over. The minimum drops by 1/30 (${perDay}) for each day of leave or sickness.`, `Padrão 50 h. As Estatísticas mostram quanto falta para o mínimo do mês e quantas horas estão acima. O mínimo desce 1/30 (${perDay}) por cada dia de férias ou doença.`))));
+
+  // saldo riposi iniziale (dall'ufficio turni): da quel mese in poi l'app aggiunge i mesi importati
+  const months = monthKeys();
+  const os = s.offStart ?? {};
+  const osMonth = h('select', { 'aria-label': tr('Dal mese', 'From month', 'A partir do mês') },
+    h('option', { value: '', selected: !os.month }, tr('Dal primo mese importato', 'From the first imported month', 'Desde o primeiro mês importado')),
+    months.map((k) => h('option', { value: k, selected: os.month === k }, fmtMonth(k))));
+  const osVal = h('input', { type: 'number', min: -60, max: 60, step: 1, value: os.credit ?? 0, inputmode: 'numeric', style: 'width:5em;text-align:right' });
+  for (const ev of ['focus', 'click']) osVal.addEventListener(ev, () => setTimeout(() => osVal.select(), 0));
+  const saveOs = () => {
+    const n = Math.round(Number(osVal.value));
+    const credit = Number.isFinite(n) ? Math.max(-60, Math.min(60, n)) : 0;
+    osVal.value = credit;
+    s.offStart = osMonth.value || credit ? { month: osMonth.value || null, credit } : null;
+    saveSettings();
+  };
+  osMonth.addEventListener('change', saveOs);
+  osVal.addEventListener('change', saveOs);
+  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Saldo riposi', 'Days-off balance', 'Saldo de folgas')),
+    h('label', { class: 'field' }, h('span', {}, tr('Dal mese', 'From month', 'A partir do mês')), osMonth),
+    h('label', { class: 'field' }, h('span', {}, tr('Riposi a credito prima di quel mese', 'Days off owed before that month', 'Folgas a crédito antes desse mês')), osVal),
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:4px' }, tr('Metti il saldo che ti dà l’ufficio turni (positivo = te ne devono, negativo = ne hai avuti in più). Da quel mese in poi Statistiche somma i mesi importati.', 'Enter the balance from crew planning (positive = owed to you, negative = you had extra). From that month on, Statistics adds the imported months.', 'Indica o saldo dado pelo planeamento (positivo = devem-te, negativo = tiveste a mais). A partir desse mês as Estatísticas somam os meses importados.'))));
 
   // soglie scadenze
   const warn = h('input', { type: 'number', min: 1, max: 365, value: s.warn, inputmode: 'numeric' });

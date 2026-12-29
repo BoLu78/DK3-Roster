@@ -87,13 +87,50 @@ export function annualSummary(days, year) {
   return { year: Number(year), ft, dt, ft12m, freeDays, coveredDays: covered, yearDays, complete: covered >= yearDays };
 }
 
-// Riposi contrattuali CQPN art. 7: 10 giorni locali liberi spettanti al mese,
-// mai sotto 7; le assenze (ferie/malattia/infortunio/congedi) assorbono un
-// riposo ogni 3 giorni. `absenceDays` arriva dal chiamante (codici assenza).
+// Riposi contrattuali CQPN art. 7: 10 giorni locali liberi spettanti al mese;
+// l'azienda può programmarne meno, ma non meno di 7. Le assenze (ferie/malattia/
+// infortunio/congedi) assorbono un riposo ogni 3 giorni, e con le assenze si può
+// scendere anche sotto 7 (confermato dall'utente, 29 dic 2026; NetLine "Off claim" fa lo stesso).
+// `absenceDays` arriva dal chiamante (codici assenza).
 export function contractualRest(daysInMonth, absenceDays = 0) {
   const free = daysInMonth.filter((d) => d.kind === 'off').length;
   const absorbed = Math.floor(Math.max(0, absenceDays) / 3);
-  const due = Math.max(LIMITS.freeDaysMonthMin, LIMITS.freeDaysMonthDue - absorbed);
-  return { free, absorbed, due, min: LIMITS.freeDaysMonthMin, short: Math.max(0, due - free), belowMin: free < LIMITS.freeDaysMonthMin };
+  const due = Math.max(0, LIMITS.freeDaysMonthDue - absorbed);
+  const min = Math.max(0, LIMITS.freeDaysMonthMin - absorbed);
+  return { free, absorbed, due, min, short: Math.max(0, due - free), belowMin: free < min };
+}
+
+// Saldo riposi mese per mese. Credito = spettanti − goduti: positivo = riposi che
+// ti devono, negativo = riposi in più. Per ogni mese si usano i numeri stampati da
+// NetLine (Off days / Off claim) quando un PDF copre il mese intero, altrimenti il calcolo.
+// I riposi non goduti vanno restituiti entro il quadrimestre successivo (CQPN art. 7 p. 3 e 6).
+// months: [{ key: 'YYYY-MM', free, due, printed: { offDays, offClaim } | null, complete }]
+// start: { month: 'YYYY-MM', credit: n } | null (saldo prima di quel mese, dall'ufficio turni)
+export function offBalance(months, start = null) {
+  let running = start?.credit ?? 0;
+  const rows = [];
+  for (const m of [...months].sort((a, b) => a.key.localeCompare(b.key))) {
+    if (start?.month && m.key < start.month) continue;
+    if (!m.complete) continue;
+    const usePrinted = m.printed && m.printed.offDays != null && m.printed.offClaim != null;
+    const free = usePrinted ? m.printed.offDays : m.free;
+    const due = usePrinted ? m.printed.offClaim : m.due;
+    const credit = due - free;
+    running += credit;
+    rows.push({ key: m.key, free, due, credit, running, source: usePrinted ? 'pdf' : 'calc',
+      calcDiffers: usePrinted && (m.free !== m.printed.offDays || m.due !== m.printed.offClaim),
+      returnBy: credit > 0 ? returnDeadline(m.key) : null });
+  }
+  return { rows, total: running, startCredit: start?.credit ?? 0 };
+}
+
+// fine del quadrimestre successivo a quello del mese (gen-apr, mag-ago, set-dic)
+export function returnDeadline(key) {
+  const y = Number(key.slice(0, 4)), mo = Number(key.slice(5, 7));
+  const q = Math.floor((mo - 1) / 4); // 0, 1, 2
+  const nq = q + 1;
+  const year = nq > 2 ? y + 1 : y;
+  const endMonth = ((nq % 3) + 1) * 4;
+  return `${year}-${String(endMonth).padStart(2, '0')}`;
 }
 
