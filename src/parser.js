@@ -263,6 +263,10 @@ function cellsOf(row) {
 }
 
 function applyRow(day, c, legend = {}) {
+  // avviso di NetLine prima di un servizio che finisce fuori dal periodo:
+  // "The following is only for information because it is a round trip ending outside the printed period"
+  const rowText = [c.duty, c.dep, c.notes, c.info].filter(Boolean).join(' ');
+  if (/The following is|only for information|round trip ending|outside the printed period/i.test(rowText)) return;
   if (c.hotel) day.hotel = { code: c.hotel, airport: c.dep ?? null };
 
   if (c.marker === 'C/I' || c.marker === 'Briefing') {
