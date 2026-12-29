@@ -348,6 +348,9 @@ function applyRow(day, c, legend = {}) {
       day.legs.push(newLeg('ground', c, { code }));
       day.seq.push({ t: 'leg', index: day.legs.length - 1 });
     }
+  } else if (duty && !/[A-Z]/.test(duty.split(' ')[0])) {
+    // parola in minuscolo finita nella colonna dei codici (es. "... only" di una nota a capo): è testo, non un codice
+    day.notes.push(duty);
   } else if (duty) {
     day.notes.push(duty);
     day.unknownCodes.push(duty.split(' ')[0]);

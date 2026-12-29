@@ -41,6 +41,8 @@ const BY_AIRPORT = {
   VFA: 'Africa/Harare', LVI: 'Africa/Lusaka', MPM: 'Africa/Maputo', ADD: 'Africa/Addis_Ababa',
   // Europa
   LCA: 'Asia/Nicosia', PFO: 'Asia/Nicosia', AYT: 'Europe/Istanbul', DLM: 'Europe/Istanbul', BJV: 'Europe/Istanbul', IST: 'Europe/Istanbul', SAW: 'Europe/Istanbul',
+  PRG: 'Europe/Prague', BRQ: 'Europe/Prague', OSR: 'Europe/Prague', BTS: 'Europe/Bratislava', KSC: 'Europe/Bratislava', BUD: 'Europe/Budapest', WAW: 'Europe/Warsaw', KRK: 'Europe/Warsaw', KTW: 'Europe/Warsaw',
+  VIE: 'Europe/Vienna', SZG: 'Europe/Vienna', INN: 'Europe/Vienna', LJU: 'Europe/Ljubljana', OTP: 'Europe/Bucharest', SOF: 'Europe/Sofia', BEG: 'Europe/Belgrade', TIA: 'Europe/Tirane',
   KEF: 'Atlantic/Reykjavik', LHR: 'Europe/London', LGW: 'Europe/London', MAN: 'Europe/London', DUB: 'Europe/Dublin',
 };
 
@@ -55,6 +57,11 @@ const BY_COUNTRY = {
   SENEGAL: 'Africa/Dakar', GAMBIA: 'Africa/Banjul', GHANA: 'Africa/Accra', ETHIOPIA: 'Africa/Addis_Ababa', NAMIBIA: 'Africa/Windhoek',
   'SOUTH AFRICA': 'Africa/Johannesburg', ZANZIBAR: 'Africa/Dar_es_Salaam', CYPRUS: 'Asia/Nicosia', ICELAND: 'Atlantic/Reykjavik',
   'UNITED KINGDOM': 'Europe/London', IRELAND: 'Europe/Dublin', PORTUGAL: 'Europe/Lisbon', POLAND: 'Europe/Warsaw', 'CZECH REPUBLIC': 'Europe/Prague',
+  CZECHIA: 'Europe/Prague', 'CZECH REP': 'Europe/Prague', 'CZECH REP.': 'Europe/Prague', 'CZECH': 'Europe/Prague', SLOVAKIA: 'Europe/Bratislava', 'SLOVAK REPUBLIC': 'Europe/Bratislava',
+  DENMARK: 'Europe/Copenhagen', SWEDEN: 'Europe/Stockholm', NORWAY: 'Europe/Oslo', FINLAND: 'Europe/Helsinki', ESTONIA: 'Europe/Tallinn', LATVIA: 'Europe/Riga', LITHUANIA: 'Europe/Vilnius',
+  LUXEMBOURG: 'Europe/Luxembourg', 'NORTH MACEDONIA': 'Europe/Skopje', MACEDONIA: 'Europe/Skopje', GEORGIA: 'Asia/Tbilisi', ARMENIA: 'Asia/Yerevan', UZBEKISTAN: 'Asia/Tashkent',
+  'SAUDI ARABIA': 'Asia/Riyadh', QATAR: 'Asia/Qatar', BAHRAIN: 'Asia/Bahrain', KUWAIT: 'Asia/Kuwait', LEBANON: 'Asia/Beirut', ALGERIA: 'Africa/Algiers', LIBYA: 'Africa/Tripoli',
+  'GREAT BRITAIN': 'Europe/London', UK: 'Europe/London', 'SAN MARINO': 'Europe/Rome', 'VATICAN': 'Europe/Rome', MONACO: 'Europe/Monaco',
   HUNGARY: 'Europe/Budapest', SERBIA: 'Europe/Belgrade', MONTENEGRO: 'Europe/Podgorica', 'BOSNIA AND HERZEGOVINA': 'Europe/Sarajevo',
 };
 
