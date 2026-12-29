@@ -32,7 +32,7 @@ function legCard(item, day, legIndex) {
   const dep = times(depMs, leg.dep, ref);
   const arr = times(arrMs, leg.arr, ref);
   const dur = durationMin(depMs, arrMs);
-  const name = leg.kind === 'flight' ? `${leg.airline ?? ''} ${leg.number}`.trim() : leg.kind === 'transport' ? (transportLabel(leg).own ? `${transportLabel(leg).icon} ${transportLabel(leg).name}` : `${tr('Trasferimento', 'Positioning', 'Posicionamento')} ${leg.code}`) : `${tr('Attività', 'Activity', 'Atividade')} ${leg.code}`;
+  const name = leg.kind === 'flight' ? `${leg.airline ?? ''} ${leg.number}`.trim() : leg.kind === 'transport' ? (transportLabel(leg).own ? `${transportLabel(leg).icon} ${transportLabel(leg).name}` : `${tr('Trasferimento', 'Positioning', 'Posicionamento')} ${leg.code}`) : `${tr('Attività', 'Activity', 'Atividade')} ${leg.code}${leg.desc ? ` · ${leg.desc}` : ''}`;
   const pt = (code, t, right) => h('div', { class: `pt${right ? ' r' : ''}` },
     h('div', { class: 'apt' }, code ?? '—'),
     icaoFor(code) ? h('div', { class: 'icao' }, icaoFor(code)) : null,
@@ -351,7 +351,7 @@ function body(day) {
   }
   for (const sb of (state.ftl?.standbys ?? []).filter((x) => x.date === day.date && x.type !== 'reserve')) parts.push(standbyCard(sb, day));
   for (const r of ftl?.rests ?? []) parts.push(restCard(r));
-  if (day.kind === 'off' && !tl.events.length) parts.push(h('p', { class: 'muted', style: 'text-align:center;margin-top:30px' }, tr('Giorno OFF', 'Day OFF', 'Dia OFF')));
+  if (day.kind === 'off' && !tl.events.length) parts.push(h('p', { class: 'muted', style: 'text-align:center;margin-top:30px' }, tr('Giorno OFF', 'Day OFF', 'Dia OFF'), day.codeDesc ? h('br') : null, day.codeDesc ? h('small', {}, `${day.rawCode} · ${day.codeDesc}`) : null));
   if (day.kind === 'blank') parts.push(h('p', { class: 'muted', style: 'text-align:center;margin-top:30px' }, tr('Nessun servizio indicato nel PDF', 'No duty shown in the PDF', 'Nenhum serviço indicado no PDF')));
   return parts;
 }

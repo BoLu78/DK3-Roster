@@ -262,7 +262,7 @@ function cellsOf(row) {
   return cells;
 }
 
-function applyRow(day, c) {
+function applyRow(day, c, legend = {}) {
   if (c.hotel) day.hotel = { code: c.hotel, airport: c.dep ?? null };
 
   if (c.marker === 'C/I' || c.marker === 'Briefing') {
@@ -288,6 +288,7 @@ function applyRow(day, c) {
   if (/^(OFF|OFR|HOL|VAC|LEAVE|FERIE)$/i.test(duty) || standbyType) {
     day.code = standbyType === 'reserve' ? 'RESERVE' : standbyType ? 'STAND-BY' : /^(HOL|VAC|LEAVE|FERIE)$/i.test(duty) ? 'HOL' : 'OFF';
     if (/^OFR$/i.test(duty)) day.offRequest = true;
+    if (!/^(OFF|HOL|STAND-?BY|RESERVE)$/i.test(duty)) day.rawCode = duty.toUpperCase();
     if (standbyType) day.standbyType = standbyType;
     day.airport = c.dep;
     if (c.depTime && c.arrTime && !(c.depTime === '0000' && c.arrTime === '0000')) day.window = { start: c.depTime, end: c.arrTime };
@@ -326,6 +327,27 @@ function applyRow(day, c) {
     // trasferimento a terra con un nome libero: "MEZZO PRO MXP 1820 1830 BGY" (auto aziendale)
     day.legs.push(newLeg('transport', c, { code: duty }));
     day.seq.push({ t: 'leg', index: day.legs.length - 1 });
+  } else if (duty && legendKind(legend[duty.split(' ')[0]])) {
+    // codice nuovo ma spiegato dalla legenda del PDF ("OFF REQUEST", "HOLIDAY", "... TRAINING")
+    const code = duty.split(' ')[0];
+    const desc = legend[code];
+    const kind = legendKind(desc);
+    day.rawCode = code;
+    if (kind === 'off' || kind === 'hol') {
+      day.code = kind === 'hol' ? 'HOL' : 'OFF';
+      day.airport = c.dep;
+    } else if (kind === 'sick') {
+      day.code = 'SICK';
+      day.airport = c.dep;
+    } else if (kind === 'standby' || kind === 'reserve') {
+      day.code = kind === 'reserve' ? 'RESERVE' : 'STAND-BY';
+      day.standbyType = kind === 'reserve' ? 'reserve' : /AIRPORT|APT/i.test(desc) ? 'airport' : 'other';
+      day.airport = c.dep;
+      if (c.depTime && c.arrTime && !(c.depTime === '0000' && c.arrTime === '0000')) day.window = { start: c.depTime, end: c.arrTime };
+    } else {
+      day.legs.push(newLeg('ground', c, { code }));
+      day.seq.push({ t: 'leg', index: day.legs.length - 1 });
+    }
   } else if (duty) {
     day.notes.push(duty);
     day.unknownCodes.push(duty.split(' ')[0]);
@@ -389,6 +411,20 @@ function newLeg(kind, c, extra) {
   };
 }
 
+// Classe di un codice a partire dalla sua descrizione nella legenda del PDF.
+// I codici cambiano da compagnia a compagnia (NetLine li fa configurare): la legenda
+// stampata in fondo al PDF è la fonte più affidabile del loro significato.
+export function legendKind(desc) {
+  if (!desc) return null;
+  const d = desc.toUpperCase();
+  if (/^OFF\b|DAY OFF|\bFREE DAY|RIPOSO/.test(d)) return 'off';
+  if (/\bSICK|ILLNESS|MALATTIA|INJURY|INFORTUNIO/.test(d)) return 'sick';
+  if (/HOLIDAY|VACATION|ANNUAL LEAVE|\bLEAVE\b|FERIE/.test(d)) return 'hol';
+  if (/RESERVE/.test(d)) return 'reserve';
+  if (/STAND-?BY/.test(d)) return 'standby';
+  return 'ground'; // corsi, CBT, aula, uffici, visite: attività a terra
+}
+
 // ---------------------------------------------------------------- sezioni
 
 const SECTION_TITLES = [
@@ -431,6 +467,7 @@ export function parseRoster(pages) {
   const totals = { ft: null, dt: null, offDays: null, offClaim: null };
   const hotels = {};
   const airports = {};
+  const legend = {}; // codice -> descrizione, dalla legenda in fondo al PDF
   const recurrent = [];
   const crewLegs = []; // {date, number, depTime, cockpit:[], cabin:[]}
   const crewGround = []; // {date, code, crew:[]}
@@ -492,6 +529,11 @@ export function parseRoster(pages) {
       } else if (curRecurrent) {
         curRecurrent.nameRaw = [curRecurrent.nameRaw, ...row.items.filter((i) => i.rel >= 100).map((i) => i.s)].join(' ').trim();
       }
+    } else if (state === 'legend') {
+      // "Absence/Ground Activity Legend": codice (colonna sinistra) + descrizione ("OFR  OFF REQUEST")
+      const code = row.items.find((i) => i.rel < 60 && /^[A-Z0-9][A-Z0-9_/-]*$/.test(i.s));
+      const desc = row.items.filter((i) => i.rel >= 60).map((i) => i.s).join(' ').replace(/\s+/g, ' ').trim();
+      if (code && code.s !== 'code' && desc) legend[code.s] = desc;
     } else if (state === 'airports') {
       const iata = row.items.find((i) => i.rel < 20 && RE_IATA.test(i.s));
       if (iata) {
@@ -520,7 +562,7 @@ export function parseRoster(pages) {
     } else if (state === 'crewGround') {
       const label = row.items.find((i) => i.rel < 16 && RE_DAY_LABEL.test(i.s));
       if (label) {
-        const code = row.items.find((i) => i.rel >= 30 && i.rel < 100 && /^[A-Z0-9]{2,5}_[A-Z0-9]{1,4}$/.test(i.s));
+        const code = row.items.find((i) => i.rel >= 30 && i.rel < 100 && /^[A-Z0-9]{2,6}_[A-Z0-9]{1,8}$/.test(i.s));
         curCrew = { label: label.s, code: code?.s ?? null, crew: [] };
         crewGround.push(curCrew);
         continue;
@@ -571,7 +613,7 @@ export function parseRoster(pages) {
       warnings.push(tr(`Giorno ${block.label} non riconosciuto`, `Day ${block.label} not recognised`, `Dia ${block.label} não reconhecido`));
       continue;
     }
-    for (const c of block.cellsList) applyRow(day, c);
+    for (const c of block.cellsList) applyRow(day, c, legend);
   }
   for (const day of spill) {
     day.spill = true;
@@ -635,7 +677,12 @@ export function parseRoster(pages) {
   if (blankDays) warnings.push(tr(`${blankDays} giorn${blankDays === 1 ? 'o' : 'i'} senza tipo riconosciuto: controlla il PDF originale.`, `${blankDays} day${blankDays === 1 ? '' : 's'} with no recognised type: check the original PDF.`, `${blankDays} dia${blankDays === 1 ? '' : 's'} sem tipo reconhecido: verifica o PDF original.`));
   if (unknownTz.size) warnings.push(tr(`Fuso orario sconosciuto per ${[...unknownTz].join(', ')}: orari lasciati come scritti nel PDF`, `Unknown time zone for ${[...unknownTz].join(', ')}: times left as printed in the PDF`, `Fuso horário desconhecido para ${[...unknownTz].join(', ')}: horas deixadas como impressas no PDF`));
 
-  return { meta, days, spill, totals, hotels, airports, recurrent, warnings };
+  // significato dei codici dalla legenda: attività a terra e codici speciali (OFR = OFF REQUEST)
+  for (const d of [...days, ...spill]) {
+    for (const l of d.legs) if (l.kind === 'ground' && l.code && legend[l.code]) l.desc = legend[l.code];
+    if (d.rawCode && legend[d.rawCode]) d.codeDesc = legend[d.rawCode];
+  }
+  return { meta, days, spill, totals, hotels, airports, recurrent, legend, warnings };
 }
 
 // ------------------------------------------------------------- calcoli sui turni

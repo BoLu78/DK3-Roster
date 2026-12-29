@@ -32,7 +32,7 @@ function legCard(e, date, day) {
   const crew = l.crew ? l.crew.cockpit.length + l.crew.cabin.length : 0;
   const head = flight
     ? h('div', { class: 'dc-head' }, h('b', {}, `${l.airline ?? ''}${l.number ?? ''}`), h('span', { class: 'muted' }, l.ac ?? ''))
-    : h('div', { class: 'dc-head' }, h('b', {}, l.kind === 'transport' ? `${transportLabel(l, state.data.airports).icon} ${transportLabel(l, state.data.airports).name}` : `🎓 ${l.code ?? tr('Attività', 'Activity', 'Atividade')}`), h('span', { class: 'muted' }, l.kind === 'transport' ? transportLabel(l).detail ?? '' : ''));
+    : h('div', { class: 'dc-head' }, h('b', {}, l.kind === 'transport' ? `${transportLabel(l, state.data.airports).icon} ${transportLabel(l, state.data.airports).name}` : `🎓 ${l.code ?? tr('Attività', 'Activity', 'Atividade')}`), h('span', { class: 'muted' }, l.kind === 'transport' ? transportLabel(l).detail ?? '' : l.desc ?? ''));
   const note = airlineNote(l);
   return h('div', { class: `dc-card ${l.kind}` },
     head,

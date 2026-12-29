@@ -51,6 +51,10 @@ Il repository è pubblico. Non devono mai finire in git:
   L'app mostra sempre UTC e ora locale (dell'aeroporto per i voli, di MXP per il resto).
 - Fusi: il Marocco è a GMT fisso dal 20 set 2026, ma i database dei fusi di telefoni/computer
   possono non saperlo: in `src/tz.js` gli aeroporti marocchini sono forzati a `UTC`.
+- **Codici**: NetLine li fa configurare a ogni compagnia, non esiste un elenco pubblico. La fonte è la
+  legenda "Absence/Ground Activity Legend" in fondo al PDF (es. OFR = OFF REQUEST, DG_INTER = DG INTERMEDIATE CBT):
+  il parser la legge (`roster.legend`), usa la descrizione per classificare i codici nuovi (`legendKind`)
+  e la mostra accanto al codice (`leg.desc`, `day.codeDesc`).
 - Il PDF contiene anche i totali FT/DT/Off stampati (pagina 3) e le scadenze
   Recurrent Training/Checks (pagina 4): vanno letti e confrontati con i valori calcolati.
 
