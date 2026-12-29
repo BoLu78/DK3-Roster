@@ -284,8 +284,10 @@ function applyRow(day, c) {
   const standbyType = /^(AIRPORT[ -]?STAND-?BY|APT[ -]?(STBY|SBY)|A\/?SBY|ASBY|STBY[ -]?APT|SBY[ -]?APT)$/i.test(duty) ? 'airport'
     : /^(STAND-?BY|STBY|SBY)$/i.test(duty) ? 'other'
     : /^(RESERVE|RSV)$/i.test(duty) ? 'reserve' : null;
-  if (/^(OFF|HOL|VAC|LEAVE|FERIE)$/i.test(duty) || standbyType) {
+  // OFR = "OFF REQUEST" (giorno libero chiesto dal pilota): è un OFF a tutti gli effetti
+  if (/^(OFF|OFR|HOL|VAC|LEAVE|FERIE)$/i.test(duty) || standbyType) {
     day.code = standbyType === 'reserve' ? 'RESERVE' : standbyType ? 'STAND-BY' : /^(HOL|VAC|LEAVE|FERIE)$/i.test(duty) ? 'HOL' : 'OFF';
+    if (/^OFR$/i.test(duty)) day.offRequest = true;
     if (standbyType) day.standbyType = standbyType;
     day.airport = c.dep;
     if (c.depTime && c.arrTime && !(c.depTime === '0000' && c.arrTime === '0000')) day.window = { start: c.depTime, end: c.arrTime };
@@ -314,8 +316,8 @@ function applyRow(day, c) {
   } else if (/^[A-Z]{3}-[A-Z]{3}$/.test(duty)) {
     day.legs.push(newLeg('transport', c, { code: duty }));
     day.seq.push({ t: 'leg', index: day.legs.length - 1 });
-  } else if (/^[A-Z0-9]{2,5}_[A-Z0-9]{1,4}$/.test(duty)) {
-    // attività a terra o simulatore: "MXP_001", "GRT_B78", "MED_PIL"
+  } else if (/^[A-Z0-9]{2,6}_[A-Z0-9]{1,8}$/.test(duty)) {
+    // attività a terra o simulatore: "MXP_001", "GRT_B78", "DG_INTER" (DG Intermediate CBT)
     day.legs.push(newLeg('ground', c, { code: duty }));
     day.seq.push({ t: 'leg', index: day.legs.length - 1 });
   } else if (duty === 'X') {

@@ -271,7 +271,9 @@ function body(day) {
   if (day.simFt && day.simFt !== '0:00') cells.push(h('div', {}, h('small', { class: 'muted' }, 'SIM FT'), h('b', {}, day.simFt)));
   if (cells.length) parts.push(h('div', { class: 'grid4' }, cells));
   const first = day.seq?.[0];
-  if (first && !['pickup', 'ci'].includes(first.t)) parts.push(h('p', { class: 'muted', style: 'margin:6px 4px 0;font-size:13px' }, tr('↤ Giorno X: contiene la parte finale del servizio iniziato il giorno prima.', '↤ Day X: contains the end of the duty that started the day before.', '↤ Dia X: contém o fim do serviço iniciado no dia anterior.')));
+  // corsi in aula / attività a terra senza C/I e C/O (es. GRT_B78 + DG_INTER): servizio a sé, non un pezzo di turno a cavallo
+  const groundOnly = day.legs.length > 0 && day.legs.every((l) => l.kind === 'ground') && !day.seq?.some((e) => e.t === 'ci' || e.t === 'co');
+  if (first && !groundOnly && !['pickup', 'ci'].includes(first.t)) parts.push(h('p', { class: 'muted', style: 'margin:6px 4px 0;font-size:13px' }, tr('↤ Giorno X: contiene la parte finale del servizio iniziato il giorno prima.', '↤ Day X: contains the end of the duty that started the day before.', '↤ Dia X: contém o fim do serviço iniciado no dia anterior.')));
 
   // eventi nell'ordine del PDF: pick up, check-in, tratte, check-out
   const evRow = (label, apt, ms) => {
@@ -308,7 +310,7 @@ function body(day) {
       parts.push(evRow(eventName(e.label, e.t === 'ci' ? 'C/I' : 'C/O'), e.airport, e.ms));
     }
   }
-  if (day.kind !== 'off' && day.kind !== 'blank' && tl.events.length && !tl.events.some((e) => e.t === 'co')) parts.push(h('p', { class: 'muted', style: 'margin:6px 4px 0;font-size:13px' }, tr('Il servizio continua il giorno dopo ↦', 'The duty continues the next day ↦', 'O serviço continua no dia seguinte ↦')));
+  if (day.kind !== 'off' && day.kind !== 'blank' && !groundOnly && tl.events.length && !tl.events.some((e) => e.t === 'co')) parts.push(h('p', { class: 'muted', style: 'margin:6px 4px 0;font-size:13px' }, tr('Il servizio continua il giorno dopo ↦', 'The duty continues the next day ↦', 'O serviço continua no dia seguinte ↦')));
 
   if (day.hotel) {
     const hot = day.hotel;
