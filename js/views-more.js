@@ -236,10 +236,10 @@ export function renderMore(view) {
       saveSettings();
       actions.refresh();
     });
-    return h('label', { class: 'field' }, h('span', {}, tr(`Scadenze ${fleet}`, `${fleet} expiries`, `${fleet} validades`), flown.has(fleet) ? h('small', { class: 'muted' }, tr(' · voli nei turni', ' · flights in roster', ' · voos na escala')) : null), box);
+    return h('label', { class: 'field' }, h('span', {}, tr(`Scadenze ${fleet}`, `${fleet} expiries`, `Expira ${fleet}`), flown.has(fleet) ? h('small', { class: 'muted' }, tr(' · voli nei turni', ' · flights in roster', ' · voos na escala')) : null), box);
   });
   parts.push(hubsCard(s));
-  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Avvisi scadenze', 'Expiry alerts', 'Alertas de validade')),
+  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Avvisi scadenze', 'Expiry alerts', 'Alertas de expiração')),
     h('label', { class: 'field' }, h('span', {}, tr('Avviso (giorni prima)', 'Warning (days before)', 'Aviso (dias antes)')), warn), h('label', { class: 'field' }, h('span', {}, tr('Urgente (giorni prima)', 'Urgent (days before)', 'Urgente (dias antes)')), crit),
     fleetBoxes.length ? [h('div', { class: 'muted', style: 'font-size:13px;margin:10px 0 2px' }, tr('Flotte contate negli avvisi (quelle generali, come visita medica e CRM, contano sempre). Di default: le flotte che hai nei turni; per i mix fleet, tutte e due.', 'Fleets counted in alerts (general ones, like medical and CRM, always count). Default: the fleets in your roster; for mixed fleet, both.', 'Frotas consideradas nos alertas (as gerais, como médico e CRM, contam sempre). Padrão: as frotas da tua escala; em frota mista, ambas.')), ...fleetBoxes] : null));
 

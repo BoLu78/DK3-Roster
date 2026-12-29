@@ -29,7 +29,7 @@ const ICONS = {
   exp: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3.2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   more: '<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>',
 };
-const TABS = () => [['list', tr('Turni', 'Roster', 'Escala')], ['cal', tr('Calendario', 'Calendar', 'Calendário')], ['map', tr('Mappa', 'Map', 'Mapa')], ['stats', tr('Statistiche', 'Stats', 'Estatísticas')], ['exp', tr('Scadenze', 'Expiry', 'Validades')], ['more', tr('Altro', 'More', 'Mais')]];
+const TABS = () => [['list', tr('Turni', 'Roster', 'Escala')], ['cal', tr('Calendario', 'Calendar', 'Calendário')], ['map', tr('Mappa', 'Map', 'Mapa')], ['stats', tr('Statistiche', 'Stats', 'Estatísticas')], ['exp', tr('Scadenze', 'Expiry', 'Expira')], ['more', tr('Altro', 'More', 'Mais')]];
 
 // ---------------------------------------------------------------- dati
 function computeFtl() {
@@ -84,7 +84,7 @@ function renderTop() {
       h('button', { class: 'nav', disabled: i >= keys.length - 1, onclick: () => { monthStep(1); render(); }, 'aria-label': tr('Mese successivo', 'Next month', 'Mês seguinte') }, '›'),
       keys.includes(todayIso().slice(0, 7)) && state.month !== todayIso().slice(0, 7) ? h('button', { class: 'action', onclick: () => { state.month = todayIso().slice(0, 7); render(); } }, tr('Oggi', 'Today', 'Hoje')) : h('button', { class: 'action', onclick: () => actions.pickPdf(), 'aria-label': tr('Importa PDF', 'Import PDF', 'Importar PDF') }, '＋ PDF'));
   } else {
-    top.replaceChildren(h('h1', {}, { exp: tr('Scadenze', 'Expiry', 'Validades'), more: tr('Altro', 'More', 'Mais') }[state.tab] ?? 'DK3 Roster'));
+    top.replaceChildren(h('h1', {}, { exp: tr('Scadenze', 'Expiry', 'Expira'), more: tr('Altro', 'More', 'Mais') }[state.tab] ?? 'DK3 Roster'));
   }
 }
 

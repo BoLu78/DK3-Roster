@@ -60,7 +60,7 @@ function row(r) {
 export function renderRecurrent(view) {
   const all = evaluated();
   if (!all.length) {
-    view.replaceChildren(h('div', { class: 'empty-state' }, h('div', { class: 'ico' }, '📋'), h('h2', {}, tr('Nessuna scadenza', 'No expiries', 'Sem validades')), h('p', {}, tr('Importa un PDF: le scadenze sono nell’ultima pagina.', 'Import a PDF: expiries are on its last page.', 'Importa um PDF: as validades estão na última página.'))));
+    view.replaceChildren(h('div', { class: 'empty-state' }, h('div', { class: 'ico' }, '📋'), h('h2', {}, tr('Nessuna scadenza', 'No expiries', 'Sem expirações')), h('p', {}, tr('Importa un PDF: le scadenze sono nell’ultima pagina.', 'Import a PDF: expiries are on its last page.', 'Importa um PDF: as expirações estão na última página.'))));
     return;
   }
   const flown = fleetsFlown();
@@ -71,13 +71,13 @@ export function renderRecurrent(view) {
   parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Riepilogo', 'Summary', 'Resumo')),
     urgent.length
       ? h('div', {}, h('b', { class: 'bad' }, tr(`${urgent.length} da tenere d'occhio`, `${urgent.length} to keep an eye on`, `${urgent.length} a vigiar`)), h('div', { class: 'muted' }, tr(`Soglie: avviso a ${state.settings.warn} giorni, urgente a ${state.settings.critical}. Prossima: ${urgent[0].name} (${fmtDayShort(urgent[0].expiry)}).`, `Thresholds: warning at ${state.settings.warn} days, urgent at ${state.settings.critical}. Next: ${urgent[0].name} (${fmtDayShort(urgent[0].expiry)}).`, `Limiares: aviso a ${state.settings.warn} dias, urgente a ${state.settings.critical}. Próxima: ${urgent[0].name} (${fmtDayShort(urgent[0].expiry)}).`)))
-      : h('div', {}, h('b', { class: 'ok' }, tr('Tutto in regola', 'All valid', 'Tudo válido')), h('div', { class: 'muted' }, `${tr('Prossima scadenza', 'Next expiry', 'Próxima validade')}: ${main[0]?.name ?? '—'} (${main[0] ? fmtDayShort(main[0].expiry) : ''}, ${main[0] ? when(main[0]) : ''})`))));
-  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Scadenze (per data)', 'Expiries (by date)', 'Validades (por data)')), main.map(row)));
+      : h('div', {}, h('b', { class: 'ok' }, tr('Tutto in regola', 'All valid', 'Tudo válido')), h('div', { class: 'muted' }, `${tr('Prossima scadenza', 'Next expiry', 'Próxima expiração')}: ${main[0]?.name ?? '—'} (${main[0] ? fmtDayShort(main[0].expiry) : ''}, ${main[0] ? when(main[0]) : ''})`))));
+  parts.push(h('div', { class: 'card' }, h('h2', {}, tr('Scadenze (per data)', 'Expiries (by date)', 'Expirações (por data)')), main.map(row)));
   for (const fleet of [...new Set(others.map((r) => r.aircraft))].sort()) {
     const list = others.filter((r) => r.aircraft === fleet);
     parts.push(h('div', { class: 'card' }, h('details', {}, h('summary', { class: 'muted', style: 'cursor:pointer;font-weight:600' }, `${fleet} (${list.length}) — ${tr('non contate negli avvisi', 'not counted in alerts', 'não contado nos alertas')}`), h('div', { style: 'margin-top:8px' }, list.map(row)),
-      h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Non hai voli su questa flotta nei turni importati. Puoi farle contare da Altro → Avvisi scadenze.', 'You have no flights on this fleet in the imported rosters. You can count them in More → Expiry alerts.', 'Não tens voos nesta frota nas escalas importadas. Podes contá-la em Mais → Alertas de validade.')))));
+      h('p', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, tr('Non hai voli su questa flotta nei turni importati. Puoi farle contare da Altro → Avvisi scadenze.', 'You have no flights on this fleet in the imported rosters. You can count them in More → Expiry alerts.', 'Não tens voos nesta frota nas escalas importadas. Podes contá-la em Mais → Alertas de expiração.')))));
   }
-  parts.push(h('p', { class: 'muted', style: 'font-size:12px' }, tr('Scadenze lette dal PDF e filtrate per ruolo: verifica sempre con i documenti ufficiali.', 'Expiries read from the PDF and filtered by role: always check against official documents.', 'Validades lidas do PDF e filtradas por função: confirma sempre nos documentos oficiais.')));
+  parts.push(h('p', { class: 'muted', style: 'font-size:12px' }, tr('Scadenze lette dal PDF e filtrate per ruolo: verifica sempre con i documenti ufficiali.', 'Expiries read from the PDF and filtered by role: always check against official documents.', 'Expirações lidas do PDF e filtradas por função: confirma sempre nos documentos oficiais.')));
   view.replaceChildren(...parts);
 }
