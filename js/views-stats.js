@@ -89,17 +89,10 @@ function contractChart(key, days, targetMin, today, perDate, perDateActual = nul
 
 // Minimo garantito (50 ore di default, scelto in Altro): quanto manca, o quante ore sono oltre la soglia
 function contractCard(key, days, today, view) {
-  const sick = state.settings.sickDays ?? {};
   const sf = scheduledFlights(days, state.imports);
-  const c = contractMonth(days, { extraSick: sick[key] ?? 0, todayIso: today.startsWith(key) ? today : null, base: state.data.pilot?.base ?? 'MXP', baseMin: guaranteedMin(), schedDeltaByDate: sf.deltaByDate });
+  const c = contractMonth(days, { todayIso: today.startsWith(key) ? today : null, base: state.data.pilot?.base ?? 'MXP', baseMin: guaranteedMin(), schedDeltaByDate: sf.deltaByDate });
   const H = c.baseMin / 60;
   const over = c.diffMin > 0;
-  const setSick = (n) => {
-    state.settings.sickDays = { ...sick, [key]: Math.max(0, n) };
-    if (!state.settings.sickDays[key]) delete state.settings.sickDays[key];
-    saveSettings();
-    renderStats(view);
-  };
   const absentTxt = [c.vacation ? tr(`${c.vacation} gg ferie`, `${c.vacation} d leave`, `${c.vacation} d férias`) : null, c.sickPdf + c.extraSick ? tr(`${c.sickPdf + c.extraSick} gg malattia`, `${c.sickPdf + c.extraSick} d sick`, `${c.sickPdf + c.extraSick} d doença`) : null].filter(Boolean).join(' + ');
   return h('div', { class: 'card' }, h('h2', {}, tr(`Minimo garantito ${H} ore`, `Guaranteed minimum ${H} hours`, `Mínimo garantido ${H} horas`)),
     state.settings.role === 'cabin' ? h('p', { class: 'muted', style: 'font-size:12px' }, tr('Dettagli del contratto cabina (ferie/malattia, DH, giro macchina) da confermare.', 'Cabin contract details (leave/sickness, DH, return ferries) still need confirmation.', 'Detalhes do contrato de cabine (férias/doença, DH, voos de regresso) ainda por confirmar.')) : null,
@@ -127,8 +120,6 @@ function contractCard(key, days, today, view) {
     h('div', { class: 'cmp' }, h('span', {}, tr('Ferie e malattia nel mese', 'Leave and sick days this month', 'Dias de férias e doença este mês')), h('b', {}, absentTxt || '0')),
     h('div', { class: 'cmp' }, h('span', {}, tr('Soglia del mese', 'Month threshold', 'Limiar do mês')), h('b', {}, c.absent ? `${mmToHm(c.baseMin)} − ${c.absent} × ${mmToHm(c.perDayMin)} = ${mmToHm(c.targetMin)}` : mmToHm(c.baseMin))),
     c.medical ? h('div', { class: 'cmp' }, h('span', {}, tr(`Visite mediche (${c.medical}) · non riducono la soglia`, `Medical checks (${c.medical}) · do not reduce the threshold`, `Exames médicos (${c.medical}) · não reduzem o limiar`)), h('b', {}, '0:00')) : null,
-    h('div', { class: 'cmp' }, h('span', {}, tr('Malattia non presente nel PDF', 'Sick days not in the PDF', 'Dias de doença fora do PDF')),
-      h('span', { class: 'stepper' }, h('button', { class: 'btn secondary small', disabled: !c.extraSick, onclick: () => setSick(c.extraSick - 1) }, '−'), h('b', { style: 'margin:0 10px' }, String(c.extraSick)), h('button', { class: 'btn secondary small', onclick: () => setSick(c.extraSick + 1) }, '+'))),
     h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr(`Come da contratto: ore di volo schedulate, simulatore compreso. Per ogni volo vale l’ultimo orario schedulato prima della partenza, preso dai PDF importati prima del volo (dopo il volo NetLine stampa gli orari effettivi). I giri macchina (DH Neos dall’aeroporto di arrivo alla base) contano come ore volate; gli altri DH valgono al 50%, sono pagati a parte e non contano per la soglia; i trasferimenti a terra non contano. La soglia di ${H} h scende di ${mmToHm(c.perDayMin)} (1/30) per ogni giorno di ferie o malattia del mese. I DH reinforced sono a tariffa piena; il contratto non chiarisce se contano per la soglia, quindi qui restano fuori. Il giro macchina è riconosciuto dai dati del PDF senza matricola aeromobile: verifica i casi dubbi.`, `As per contract: scheduled flight hours, simulator included. For each flight the last scheduled time before departure counts, taken from PDFs imported before the flight (after the flight NetLine prints actual times). Return ferries (Neos DH from the arrival airport to base) count as flown hours; other DH count at 50%, are paid separately and do not count for the threshold; ground transfers do not count. The ${H} h threshold drops by ${mmToHm(c.perDayMin)} (1/30) for each day of leave or sickness in the month. Reinforced DH are at full rate; the contract does not say whether they count for the threshold, so they stay out here. Return ferries are recognised from PDF data without the aircraft registration: check doubtful cases.`, `Segundo o contrato: horas de voo programadas, simulador incluído. Para cada voo conta o último horário programado antes da partida, tirado dos PDF importados antes do voo (depois do voo o NetLine imprime os horários efetivos). Os voos de regresso (DH Neos do aeroporto de chegada para a base) contam como horas voadas; os outros DH valem 50%, são pagos à parte e não contam para o limiar; os transferes terrestres não contam. O limiar de ${H} h desce ${mmToHm(c.perDayMin)} (1/30) por cada dia de férias ou doença no mês. Os DH reinforced são a tarifa completa; o contrato não diz se contam para o limiar, por isso aqui ficam fora. Os voos de regresso são reconhecidos a partir dos dados do PDF sem a matrícula do avião: verifica os casos duvidosos.`)));
 }
 
@@ -155,8 +146,7 @@ function ftlSummary(mine, view) {
 
 // giorni di assenza che assorbono riposi: ferie, malattia, infortunio (+ malattia aggiunta a mano)
 function absenceCount(key, days) {
-  const extra = Number((state.settings.sickDays ?? {})[key] ?? 0) || 0;
-  return days.filter((d) => isVacationDay(d) || isSickDay(d) || isInjuryDay(d)).length + extra;
+  return days.filter((d) => isVacationDay(d) || isSickDay(d) || isInjuryDay(d)).length;
 }
 
 // numeri stampati da NetLine (Off days / Off claim) se un PDF copre il mese intero
@@ -178,7 +168,7 @@ function restBalanceCard(key) {
     const days = monthDays(k);
     const r = contractualRest(days, absenceCount(k, days));
     const vac = days.filter((d) => isVacationDay(d)).length;
-    const sick = days.filter((d) => isSickDay(d) || isInjuryDay(d)).length + (Number((state.settings.sickDays ?? {})[k] ?? 0) || 0);
+    const sick = days.filter((d) => isSickDay(d) || isInjuryDay(d)).length;
     return { key: k, free: r.free, due: r.due, vac, sick, printed: printedOff(k), days: days.length, complete: days.length >= daysInMonth(k) };
   });
   const start = state.settings.offStart?.month ? state.settings.offStart : null;
