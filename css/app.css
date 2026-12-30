@@ -545,3 +545,7 @@ a.btn { text-decoration: none; box-sizing: border-box; }
 .rest-table td small { display: block; font-size: 11px; }
 .rest-table tr.off-row td { color: var(--muted); }
 .rest-table td.reason { text-align: left; font-size: 12px; font-style: italic; }
+.chart-legend { display: flex; justify-content: center; gap: 16px; font-size: 12px; margin-top: 2px; }
+.chart-legend .lg-sched { color: var(--accent); font-weight: 600; }
+.chart-legend .lg-act { color: var(--muted); }
+.warn-note { color: var(--warn); }

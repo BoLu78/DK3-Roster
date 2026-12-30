@@ -9,6 +9,7 @@ import { fmtHM as hmm } from '../src/ftl.js';
 import { actions } from './state.js';
 import { tr } from '../src/i18n.js';
 import { contractMonth } from '../src/contract.js';
+import { scheduledFlights } from '../src/scheduled.js';
 
 function meter(value, limit) {
   const pct = Math.min(100, (value / limit) * 100);
@@ -32,12 +33,19 @@ function countRow(label, value, total) {
 
 // Grafico della soglia: ore accumulate giorno per giorno (blu sotto la soglia, verde sopra),
 // linea tratteggiata della soglia e linea di oggi. SVG fatto a mano: contiene solo numeri.
-function contractChart(key, days, targetMin, today, perDate) {
+function contractChart(key, days, targetMin, today, perDate, perDateActual = null) {
   const n = daysInMonth(key);
-  const perDay = new Array(n + 1).fill(0);
-  for (const d of days) perDay[Number(d.date.slice(8, 10))] += perDate[d.date] ?? 0;
-  const cum = [0];
-  for (let i = 1; i <= n; i++) cum.push(cum[i - 1] + perDay[i]);
+  const cumOf = (src) => {
+    const pd = new Array(n + 1).fill(0);
+    for (const d of days) pd[Number(d.date.slice(8, 10))] += src[d.date] ?? 0;
+    const c = [0];
+    for (let i = 1; i <= n; i++) c.push(c[i - 1] + pd[i]);
+    return c;
+  };
+  const cum = cumOf(perDate);
+  // ore effettive: linea leggera di riferimento, solo se diverse dalle schedulate
+  const cumAct = perDateActual ? cumOf(perDateActual) : null;
+  const showAct = cumAct && cumAct.some((v, i) => v !== cum[i]);
   const W = 340, H = 180, L = 34, R = 8, T = 14, B = 22;
   const maxH = Math.max(10, Math.ceil((Math.max(cum[n], targetMin) * 1.12) / 600) * 10); // ore, a decine
   const x = (day) => L + ((W - L - R) * day) / n;
@@ -46,6 +54,8 @@ function contractChart(key, days, targetMin, today, perDate) {
   let path = `M${x(0)},${y(0)}`;
   for (let i = 1; i <= n; i++) path += ` L${x(i - 1)},${y(cum[i - 1])} L${x(i)},${y(cum[i])}`;
   const area = `${path} L${x(n)},${y(0)} Z`;
+  let pathAct = '';
+  if (showAct) { pathAct = `M${x(0)},${y(0)}`; for (let i = 1; i <= n; i++) pathAct += ` L${x(i - 1)},${y(cumAct[i - 1])} L${x(i)},${y(cumAct[i])}`; }
   const ty = y(targetMin);
   const cross = cum.findIndex((v, i) => i > 0 && v > targetMin && targetMin > 0);
   const todayDay = today.startsWith(key) ? Number(today.slice(8, 10)) : null;
@@ -62,6 +72,7 @@ function contractChart(key, days, targetMin, today, perDate) {
     <path d="${area}" fill="var(--ok)" fill-opacity=".28" clip-path="url(#c50-above)"/>
     <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" clip-path="url(#c50-below)"/>
     <path d="${path}" fill="none" stroke="var(--ok)" stroke-width="2.5" clip-path="url(#c50-above)"/>
+    ${showAct ? `<path d="${pathAct}" fill="none" stroke="var(--muted)" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="3 3"/>` : ''}
     <line x1="${L}" x2="${W - R}" y1="${ty}" y2="${ty}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="5 4"/>
     <text x="${L + 4}" y="${ty - 5}" font-size="10" font-weight="600" fill="var(--danger)">${tr('soglia', 'threshold', 'limiar')} ${mmToHm(targetMin)}</text>
     ${todayDay ? `<line x1="${x(todayDay)}" x2="${x(todayDay)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 3"/><text x="${x(todayDay)}" y="${T - 3}" text-anchor="middle" font-size="10" fill="var(--muted)">${tr('oggi', 'today', 'hoje')}</text>` : ''}
@@ -72,13 +83,15 @@ function contractChart(key, days, targetMin, today, perDate) {
   const box = h('div', { style: 'margin:6px 0 2px' });
   box.innerHTML = svg;
   const note = cross > 0 ? tr(`Soglia superata il ${fmtDayShort(`${key}-${String(cross).padStart(2, '0')}`)}`, `Threshold passed on ${fmtDayShort(`${key}-${String(cross).padStart(2, '0')}`)}`, `Limiar ultrapassado a ${fmtDayShort(`${key}-${String(cross).padStart(2, '0')}`)}`) : null;
-  return [box, note ? h('div', { class: 'muted', style: 'font-size:13px;text-align:center' }, note) : null];
+  const legend = showAct ? h('div', { class: 'chart-legend' }, h('span', { class: 'lg-sched' }, tr('— schedulate (paga)', '— scheduled (pay)', '— programadas (pagamento)')), h('span', { class: 'lg-act' }, tr('┄ effettive (riferimento)', '┄ actual (reference)', '┄ efetivas (referência)'))) : null;
+  return [box, legend, note ? h('div', { class: 'muted', style: 'font-size:13px;text-align:center' }, note) : null];
 }
 
 // Minimo garantito (50 ore di default, scelto in Altro): quanto manca, o quante ore sono oltre la soglia
 function contractCard(key, days, today, view) {
   const sick = state.settings.sickDays ?? {};
-  const c = contractMonth(days, { extraSick: sick[key] ?? 0, todayIso: today.startsWith(key) ? today : null, base: state.data.pilot?.base ?? 'MXP', baseMin: guaranteedMin() });
+  const sf = scheduledFlights(days, state.imports);
+  const c = contractMonth(days, { extraSick: sick[key] ?? 0, todayIso: today.startsWith(key) ? today : null, base: state.data.pilot?.base ?? 'MXP', baseMin: guaranteedMin(), schedDeltaByDate: sf.deltaByDate });
   const H = c.baseMin / 60;
   const over = c.diffMin > 0;
   const setSick = (n) => {
@@ -94,7 +107,11 @@ function contractCard(key, days, today, view) {
       h('div', {}, h('div', { class: 'big-num', style: over ? 'color:var(--ok)' : '' }, over ? `+${mmToHm(c.diffMin)}` : mmToHm(-c.diffMin)),
         h('small', {}, over ? tr('ore oltre la soglia (pagate a parte)', 'hours over the threshold (paid extra)', 'horas acima do limiar (pagas à parte)') : c.diffMin === 0 ? tr('esattamente sulla soglia', 'exactly on the threshold', 'exatamente no limiar') : tr('mancano per arrivare alla soglia', 'left to reach the threshold', 'em falta para chegar ao limiar'))),
       h('div', { style: 'text-align:right' }, h('div', { class: 'big-num' }, mmToHm(c.targetMin)), h('small', {}, tr('soglia del mese', 'month threshold', 'limiar do mês')))),
-    contractChart(key, days, c.targetMin, today, c.perDay),
+    contractChart(key, days, c.targetMin, today, c.perDay, c.perDayActual),
+    h('div', { class: 'cmp' }, h('span', {}, tr('Ore di volo schedulate · effettive', 'Flight hours scheduled · actual', 'Horas de voo programadas · efetivas'),
+      h('small', { class: 'muted', style: 'display:block;font-size:12px' }, c.schedDeltaMin ? tr(`${sf.changed} voli con orario diverso dallo schedulato`, `${sf.changed} flights differ from schedule`, `${sf.changed} voos com horário diferente do programado`) : tr('nessuna differenza', 'no difference', 'sem diferença'))),
+      h('span', {}, h('b', {}, mmToHm(c.flightMin)), h('span', { class: 'muted' }, ` · ${mmToHm(c.flightActMin)}`))),
+    sf.missing.length ? h('p', { class: 'warn-note', style: 'font-size:12px;margin:4px 0' }, tr(`${sf.missing.length} vol${sf.missing.length === 1 ? 'o contato' : 'i contati'} con l’orario effettivo: manca un PDF stampato prima della partenza (${[...new Set(sf.missing.map((f) => `${f.name} ${fmtDayShort(f.date)}`))].join(', ')}).`, `${sf.missing.length} flight${sf.missing.length === 1 ? '' : 's'} counted with actual times: no PDF printed before departure (${[...new Set(sf.missing.map((f) => `${f.name} ${fmtDayShort(f.date)}`))].join(', ')}).`, `${sf.missing.length} voo${sf.missing.length === 1 ? ' contado' : 's contados'} com o horário efetivo: falta um PDF impresso antes da partida (${[...new Set(sf.missing.map((f) => `${f.name} ${fmtDayShort(f.date)}`))].join(', ')}).`)) : null,
     h('div', { style: 'margin:10px 0' }, h('div', { class: 'row spread' }, h('span', {}, tr('Ore che contano nel mese', 'Hours that count this month', 'Horas que contam este mês'), h('small', { class: 'muted', style: 'display:block;font-size:12px' }, [`${tr('volo', 'flight', 'voo')} ${mmToHm(c.flightMin)}`, c.simMin ? `${tr('simulatore', 'simulator', 'simulador')} ${mmToHm(c.simMin)}` : null, c.giroMin ? `${tr('giri macchina', 'return ferries', 'voos de regresso')} ${mmToHm(c.giroMin)}` : null].filter(Boolean).join(' + '))), h('span', {}, h('b', {}, mmToHm(c.ftMin)), h('span', { class: 'muted' }, ` / ${mmToHm(c.targetMin)}`)))),
     c.doneMin != null ? h('div', { class: 'cmp' }, h('span', {}, tr('Già volate fino a oggi', 'Already flown up to today', 'Já voadas até hoje')), h('b', {}, mmToHm(c.doneMin))) : null,
     c.giro.length ? h('div', { class: 'cmp' }, h('span', {}, tr(`Giri macchina (${c.giro.length}) · contano come volate`, `Return ferries (${c.giro.length}) · count as flown`, `Voos de regresso (${c.giro.length}) · contam como voadas`)), h('b', {}, mmToHm(c.giroMin))) : null,
@@ -106,7 +123,7 @@ function contractCard(key, days, today, view) {
     c.medical ? h('div', { class: 'cmp' }, h('span', {}, tr(`Visite mediche (${c.medical}) · non riducono la soglia`, `Medical checks (${c.medical}) · do not reduce the threshold`, `Exames médicos (${c.medical}) · não reduzem o limiar`)), h('b', {}, '0:00')) : null,
     h('div', { class: 'cmp' }, h('span', {}, tr('Malattia non presente nel PDF', 'Sick days not in the PDF', 'Dias de doença fora do PDF')),
       h('span', { class: 'stepper' }, h('button', { class: 'btn secondary small', disabled: !c.extraSick, onclick: () => setSick(c.extraSick - 1) }, '−'), h('b', { style: 'margin:0 10px' }, String(c.extraSick)), h('button', { class: 'btn secondary small', onclick: () => setSick(c.extraSick + 1) }, '+'))),
-    h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr(`Come da contratto: ore di volo schedulate, simulatore compreso. I giri macchina (DH Neos dall’aeroporto di arrivo alla base) contano come ore volate; gli altri DH valgono al 50%, sono pagati a parte e non contano per la soglia; i trasferimenti a terra non contano. La soglia di ${H} h scende di ${mmToHm(c.perDayMin)} (1/30) per ogni giorno di ferie o malattia del mese. I DH reinforced sono a tariffa piena; il contratto non chiarisce se contano per la soglia, quindi qui restano fuori. Il giro macchina è riconosciuto dai dati del PDF senza matricola aeromobile: verifica i casi dubbi.`, `As per contract: scheduled flight hours, simulator included. Return ferries (Neos DH from the arrival airport to base) count as flown hours; other DH count at 50%, are paid separately and do not count for the threshold; ground transfers do not count. The ${H} h threshold drops by ${mmToHm(c.perDayMin)} (1/30) for each day of leave or sickness in the month. Reinforced DH are at full rate; the contract does not say whether they count for the threshold, so they stay out here. Return ferries are recognised from PDF data without the aircraft registration: check doubtful cases.`, `Segundo o contrato: horas de voo programadas, simulador incluído. Os voos de regresso (DH Neos do aeroporto de chegada para a base) contam como horas voadas; os outros DH valem 50%, são pagos à parte e não contam para o limiar; os transferes terrestres não contam. O limiar de ${H} h desce ${mmToHm(c.perDayMin)} (1/30) por cada dia de férias ou doença no mês. Os DH reinforced são a tarifa completa; o contrato não diz se contam para o limiar, por isso aqui ficam fora. Os voos de regresso são reconhecidos a partir dos dados do PDF sem a matrícula do avião: verifica os casos duvidosos.`)));
+    h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, tr(`Come da contratto: ore di volo schedulate, simulatore compreso. Per ogni volo vale l’ultimo orario schedulato prima della partenza, preso dai PDF importati prima del volo (dopo il volo NetLine stampa gli orari effettivi). I giri macchina (DH Neos dall’aeroporto di arrivo alla base) contano come ore volate; gli altri DH valgono al 50%, sono pagati a parte e non contano per la soglia; i trasferimenti a terra non contano. La soglia di ${H} h scende di ${mmToHm(c.perDayMin)} (1/30) per ogni giorno di ferie o malattia del mese. I DH reinforced sono a tariffa piena; il contratto non chiarisce se contano per la soglia, quindi qui restano fuori. Il giro macchina è riconosciuto dai dati del PDF senza matricola aeromobile: verifica i casi dubbi.`, `As per contract: scheduled flight hours, simulator included. For each flight the last scheduled time before departure counts, taken from PDFs imported before the flight (after the flight NetLine prints actual times). Return ferries (Neos DH from the arrival airport to base) count as flown hours; other DH count at 50%, are paid separately and do not count for the threshold; ground transfers do not count. The ${H} h threshold drops by ${mmToHm(c.perDayMin)} (1/30) for each day of leave or sickness in the month. Reinforced DH are at full rate; the contract does not say whether they count for the threshold, so they stay out here. Return ferries are recognised from PDF data without the aircraft registration: check doubtful cases.`, `Segundo o contrato: horas de voo programadas, simulador incluído. Para cada voo conta o último horário programado antes da partida, tirado dos PDF importados antes do voo (depois do voo o NetLine imprime os horários efetivos). Os voos de regresso (DH Neos do aeroporto de chegada para a base) contam como horas voadas; os outros DH valem 50%, são pagos à parte e não contam para o limiar; os transferes terrestres não contam. O limiar de ${H} h desce ${mmToHm(c.perDayMin)} (1/30) por cada dia de férias ou doença no mês. Os DH reinforced são a tarifa completa; o contrato não diz se contam para o limiar, por isso aqui ficam fora. Os voos de regresso são reconhecidos a partir dos dados do PDF sem a matrícula do avião: verifica os casos duvidosos.`)));
 }
 
 // Riepilogo FTL: i problemi "da correggere" si vedono sempre; quelli "da osservare" si possono

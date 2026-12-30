@@ -61,7 +61,8 @@ export function dhSplit(days, base = 'MXP') {
 // days: giorni del mese (dal parser). extraSick: giorni di malattia scritti a mano perché non sono nel PDF.
 // baseMin: minimo garantito del mese (50 h di default, ma non tutti i contratti sono uguali).
 // Per ogni giorno di ferie o malattia scende di 1/30 del minimo (50 h -> 1h40).
-export function contractMonth(days, { extraSick = 0, todayIso = null, base = 'MXP', baseMin = BASE_MIN } = {}) {
+// schedDeltaByDate: per giorno, ore schedulate − ore effettive dei voli (da src/scheduled.js): la paga conta lo schedulato.
+export function contractMonth(days, { extraSick = 0, todayIso = null, base = 'MXP', baseMin = BASE_MIN, schedDeltaByDate = {} } = {}) {
   const perDayMin = Math.round(baseMin / 30);
   const vacation = days.filter((d) => isVacationDay(d)).length;
   const sickPdf = days.filter((d) => !isVacationDay(d) && isSickDay(d)).length;
@@ -74,15 +75,19 @@ export function contractMonth(days, { extraSick = 0, todayIso = null, base = 'MX
   const giroByDate = {};
   for (const g of dh.giro) giroByDate[g.date] = (giroByDate[g.date] ?? 0) + g.min;
   // ore per giorno che contano per la soglia: volo + simulatore + giri macchina
-  const perDay = Object.fromEntries(days.map((d) => [d.date, hhmmToMinutes(d.ft) + hhmmToMinutes(d.simFt) + (giroByDate[d.date] ?? 0)]));
+  const perDay = Object.fromEntries(days.map((d) => [d.date, hhmmToMinutes(d.ft) + (schedDeltaByDate[d.date] ?? 0) + hhmmToMinutes(d.simFt) + (giroByDate[d.date] ?? 0)]));
+  // stesso conteggio con le ore effettive (solo come riferimento)
+  const perDayActual = Object.fromEntries(days.map((d) => [d.date, perDay[d.date] - (schedDeltaByDate[d.date] ?? 0)]));
   const sum = (list) => list.reduce((a, d) => a + perDay[d.date], 0);
   const ftMin = sum(days);
   const doneMin = todayIso ? sum(days.filter((d) => d.date <= todayIso)) : null;
   const giroMin = dh.giro.reduce((a, g) => a + g.min, 0);
   const posMin = dh.positioning.reduce((a, g) => a + g.min, 0);
   const reinforcedMin = dh.reinforced.reduce((a, g) => a + g.min, 0);
-  const flightMin = days.reduce((a, d) => a + hhmmToMinutes(d.ft), 0);
+  const flightActMin = days.reduce((a, d) => a + hhmmToMinutes(d.ft), 0);
+  const schedDeltaMin = days.reduce((a, d) => a + (schedDeltaByDate[d.date] ?? 0), 0);
+  const flightMin = flightActMin + schedDeltaMin;
   const simMin = days.reduce((a, d) => a + hhmmToMinutes(d.simFt), 0);
   // posPaidMin è esatto e può finire in mezzo minuto (1:45 al 50% = 0:52:30)
-  return { baseMin, perDayMin, targetMin, ftMin, flightMin, simMin, doneMin, perDay, giro: dh.giro, giroMin, positioning: dh.positioning, posMin, posPaidMin: posMin / 2, reinforced: dh.reinforced, reinforcedMin, reinforcedPaidMin: reinforcedMin, vacation, sickPdf, injuryPdf, medical, extraSick: extra, absent, diffMin: ftMin - targetMin };
+  return { baseMin, perDayMin, targetMin, ftMin, ftActMin: ftMin - schedDeltaMin, flightMin, flightActMin, schedDeltaMin, perDayActual, simMin, doneMin, perDay, giro: dh.giro, giroMin, positioning: dh.positioning, posMin, posPaidMin: posMin / 2, reinforced: dh.reinforced, reinforcedMin, reinforcedPaidMin: reinforcedMin, vacation, sickPdf, injuryPdf, medical, extraSick: extra, absent, diffMin: ftMin - targetMin };
 }
