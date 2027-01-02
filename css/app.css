@@ -549,3 +549,5 @@ a.btn { text-decoration: none; box-sizing: border-box; }
 .chart-legend .lg-sched { color: var(--accent); font-weight: 600; }
 .chart-legend .lg-act { color: var(--muted); }
 .warn-note { color: var(--warn); }
+.crewseg .seg { flex: 0 0 auto; min-width: 150px; }
+.crewseg .seg button { min-width: 44px; white-space: nowrap; }

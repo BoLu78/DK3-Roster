@@ -101,7 +101,7 @@ function fdpCard(d, day) {
   const seg = isCabin ? h('div', { class: 'muted', style: 'font-size:13px;margin:6px 0' }, tr('Controlli equipaggio cockpit nascosti per il ruolo assistente.', 'Cockpit crew controls hidden for the cabin role.', 'Controlos da tripulação técnica ocultos para a função de cabine.')) : d.crewLocked
     ? h('div', { class: 'muted', style: 'font-size:13px;margin:6px 0' }, tr('Piloti: 2 (standard) · riposo in volo non ammesso con Extension', 'Pilots: 2 (standard) · in-flight rest not allowed with Extension', 'Pilotos: 2 (padrão) · repouso em voo não permitido com Extension'))
     : h('div', {},
-        h('div', { class: 'crewseg' }, h('span', { class: 'muted' }, tr('Piloti', 'Pilots', 'Pilotos')), h('div', { class: 'seg' }, [2, 3, 4].map((n) => h('button', { 'aria-pressed': String(d.crew === n), onclick: () => setCrew(n) }, n === 2 ? '2 (standard)' : String(n))))),
+        h('div', { class: 'crewseg' }, h('span', { class: 'muted' }, tr('Piloti', 'Pilots', 'Pilotos')), h('div', { class: 'seg' }, [2, 3, 4].map((n) => h('button', { 'aria-pressed': String(d.crew === n), onclick: () => setCrew(n) }, String(n))))),
         d.crewFromPdf && d.crew > 2 ? h('div', { class: 'muted', style: 'font-size:12.5px;margin:-6px 0 8px' }, tr(`${d.crew} piloti secondo il PDF`, `${d.crew} pilots according to the PDF`, `${d.crew} pilotos segundo o PDF`)) : null,
         cabinSel,
         limitedTxt ? h('div', { class: `limitedby ${d.limitedBy}` }, limitedTxt) : null);
